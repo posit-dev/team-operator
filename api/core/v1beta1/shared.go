@@ -102,3 +102,58 @@ func ComponentSpecPodAntiAffinity(p product.KubernetesLabelser, namespace string
 		},
 	}
 }
+
+// PodTemplateHashLabelKey is the label the Deployment controller adds to every ReplicaSet's pods.
+const PodTemplateHashLabelKey = "pod-template-hash"
+
+// ComponentSpecTopologySpreadConstraints returns a deep copy of tscs prepared for a component's
+// pod template. It returns nil for empty input so unset configuration renders no constraints.
+//
+// A constraint without a LabelSelector gets one matching the component's pods (the same
+// instance and site labels the pod anti-affinity uses). When isDeployment is true, an empty
+// MatchLabelKeys defaults to ["pod-template-hash"] so pods of old ReplicaSets are not counted
+// during a rollout; this is skipped if the selector already constrains that key, because the
+// API server rejects the overlap. User-provided selectors and matchLabelKeys are kept as-is.
+func ComponentSpecTopologySpreadConstraints(p product.KubernetesLabelser, tscs []corev1.TopologySpreadConstraint, isDeployment bool) []corev1.TopologySpreadConstraint {
+	if len(tscs) == 0 {
+		return nil
+	}
+	labels := p.KubernetesLabels()
+	out := make([]corev1.TopologySpreadConstraint, 0, len(tscs))
+	for i := range tscs {
+		c := *tscs[i].DeepCopy()
+		if c.LabelSelector == nil {
+			c.LabelSelector = &metav1.LabelSelector{
+				MatchExpressions: []metav1.LabelSelectorRequirement{
+					{
+						Key:      KubernetesInstanceLabelKey,
+						Operator: metav1.LabelSelectorOpIn,
+						Values:   []string{labels[KubernetesInstanceLabelKey]},
+					},
+					{
+						Key:      SiteLabelKey,
+						Operator: metav1.LabelSelectorOpIn,
+						Values:   []string{labels[SiteLabelKey]},
+					},
+				},
+			}
+		}
+		if isDeployment && len(c.MatchLabelKeys) == 0 && !selectorUsesKey(c.LabelSelector, PodTemplateHashLabelKey) {
+			c.MatchLabelKeys = []string{PodTemplateHashLabelKey}
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func selectorUsesKey(sel *metav1.LabelSelector, key string) bool {
+	if _, ok := sel.MatchLabels[key]; ok {
+		return true
+	}
+	for _, e := range sel.MatchExpressions {
+		if e.Key == key {
+			return true
+		}
+	}
+	return false
+}

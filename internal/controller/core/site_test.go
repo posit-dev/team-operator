@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -2965,4 +2966,78 @@ func TestSiteResourceProfileAccessCRDValidation(t *testing.T) {
 	r.Error(err)
 	r.ErrorContains(err, "match")
 	r.ErrorContains(err, "resourceProfiles")
+}
+
+// archSpread returns a user-facing spread constraint with a nil labelSelector, as a Site would set it.
+func archSpread() corev1.TopologySpreadConstraint {
+	return corev1.TopologySpreadConstraint{
+		MaxSkew:           1,
+		TopologyKey:       "kubernetes.io/arch",
+		WhenUnsatisfiable: corev1.DoNotSchedule,
+		MinDomains:        ptr.To(int32(2)),
+	}
+}
+
+// assertFilledSpread asserts tscs is exactly archSpread() with the operator-filled selector for
+// the given instance and site, plus the expected matchLabelKeys.
+func assertFilledSpread(t *testing.T, tscs []corev1.TopologySpreadConstraint, instance, site string, matchLabelKeys []string) {
+	t.Helper()
+	require.Len(t, tscs, 1)
+	assert.Equal(t, int32(1), tscs[0].MaxSkew)
+	assert.Equal(t, "kubernetes.io/arch", tscs[0].TopologyKey)
+	assert.Equal(t, corev1.DoNotSchedule, tscs[0].WhenUnsatisfiable)
+	require.NotNil(t, tscs[0].MinDomains)
+	assert.Equal(t, int32(2), *tscs[0].MinDomains)
+	assert.Equal(t, matchLabelKeys, tscs[0].MatchLabelKeys)
+	require.NotNil(t, tscs[0].LabelSelector)
+	assert.Equal(t, []metav1.LabelSelectorRequirement{
+		{Key: "app.kubernetes.io/instance", Operator: metav1.LabelSelectorOpIn, Values: []string{instance}},
+		{Key: "posit.team/site", Operator: metav1.LabelSelectorOpIn, Values: []string{site}},
+	}, tscs[0].LabelSelector.MatchExpressions)
+}
+
+func TestSiteReconciler_TopologySpreadConstraintsPropagate(t *testing.T) {
+	siteName := "tsc-site"
+	siteNamespace := "posit-team"
+	site := defaultSite(siteName)
+	want := []corev1.TopologySpreadConstraint{archSpread()}
+	site.Spec.Connect.TopologySpreadConstraints = want
+	site.Spec.Workbench.TopologySpreadConstraints = want
+	site.Spec.PackageManager.TopologySpreadConstraints = want
+	site.Spec.Chronicle.TopologySpreadConstraints = want
+	site.Spec.Flightdeck.TopologySpreadConstraints = want
+
+	cli, _, err := runFakeSiteReconciler(t, siteNamespace, siteName, site)
+	require.NoError(t, err)
+
+	assert.Equal(t, want, getConnect(t, cli, siteNamespace, siteName).Spec.TopologySpreadConstraints)
+	assert.Equal(t, want, getWorkbench(t, cli, siteNamespace, siteName).Spec.TopologySpreadConstraints)
+	assert.Equal(t, want, getPackageManager(t, cli, siteNamespace, siteName).Spec.TopologySpreadConstraints)
+	assert.Equal(t, want, getFlightdeck(t, cli, siteNamespace, siteName).Spec.TopologySpreadConstraints)
+	chronicle := &v1beta1.Chronicle{}
+	require.NoError(t, cli.Get(context.TODO(), client.ObjectKey{Name: siteName, Namespace: siteNamespace}, chronicle))
+	assert.Equal(t, want, chronicle.Spec.TopologySpreadConstraints)
+
+	// Workbench session pods must not be configured with the constraint
+	wb := getWorkbench(t, cli, siteNamespace, siteName)
+	sessionJSON, err := json.Marshal(wb.Spec.SessionConfig)
+	require.NoError(t, err)
+	assert.NotContains(t, string(sessionJSON), "opologySpread")
+	assert.NotContains(t, string(sessionJSON), "kubernetes.io/arch")
+}
+
+func TestSiteReconciler_TopologySpreadConstraintsDefaultNil(t *testing.T) {
+	siteName := "tsc-default-site"
+	siteNamespace := "posit-team"
+
+	cli, _, err := runFakeSiteReconciler(t, siteNamespace, siteName, defaultSite(siteName))
+	require.NoError(t, err)
+
+	assert.Nil(t, getConnect(t, cli, siteNamespace, siteName).Spec.TopologySpreadConstraints)
+	assert.Nil(t, getWorkbench(t, cli, siteNamespace, siteName).Spec.TopologySpreadConstraints)
+	assert.Nil(t, getPackageManager(t, cli, siteNamespace, siteName).Spec.TopologySpreadConstraints)
+	assert.Nil(t, getFlightdeck(t, cli, siteNamespace, siteName).Spec.TopologySpreadConstraints)
+	chronicle := &v1beta1.Chronicle{}
+	require.NoError(t, cli.Get(context.TODO(), client.ObjectKey{Name: siteName, Namespace: siteNamespace}, chronicle))
+	assert.Nil(t, chronicle.Spec.TopologySpreadConstraints)
 }

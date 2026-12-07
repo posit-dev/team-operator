@@ -1016,3 +1016,55 @@ func TestWorkbenchSCIM_BYOTokenMissingKey(t *testing.T) {
 	_, err = r.ReconcileWorkbench(ctx, req, wb)
 	require.ErrorContains(t, err, `BYO SCIM token secret "my-incomplete-scim-secret" is missing required key "token"`)
 }
+
+func TestWorkbenchReconciler_TopologySpreadConstraints(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	name := "workbench-tsc"
+
+	ctx, r, req, cli := initWorkbenchReconciler(t, ctx, ns, name)
+
+	wb := defineDefaultWorkbench(t, ns, name)
+	wb.Spec.TopologySpreadConstraints = []corev1.TopologySpreadConstraint{archSpread()}
+
+	err := internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Workbench{}, wb)
+	require.NoError(t, err)
+	wb = getWorkbench(t, cli, ns, name)
+
+	res, err := r.ReconcileWorkbench(ctx, req, wb)
+	require.NoError(t, err)
+	require.True(t, res.IsZero())
+
+	deployment := getDeployment(t, cli, ns, wb.ComponentName())
+	assertFilledSpread(t, deployment.Spec.Template.Spec.TopologySpreadConstraints, "workbench-tsc-workbench", "workbench-tsc", []string{"pod-template-hash"})
+
+	// Sessions are not spread: no rendered ConfigMap (session templates, launcher config) mentions it.
+	cms := &corev1.ConfigMapList{}
+	require.NoError(t, cli.List(ctx, cms, client.InNamespace(ns)))
+	require.NotEmpty(t, cms.Items)
+	for _, cm := range cms.Items {
+		for k, v := range cm.Data {
+			assert.NotContains(t, v, "opologySpread", "configmap %s key %s", cm.Name, k)
+			assert.NotContains(t, v, "kubernetes.io/arch", "configmap %s key %s", cm.Name, k)
+		}
+	}
+}
+
+func TestWorkbenchReconciler_TopologySpreadConstraintsUnset(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	name := "workbench-no-tsc"
+
+	ctx, r, req, cli := initWorkbenchReconciler(t, ctx, ns, name)
+
+	wb := defineDefaultWorkbench(t, ns, name)
+	err := internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Workbench{}, wb)
+	require.NoError(t, err)
+	wb = getWorkbench(t, cli, ns, name)
+
+	_, err = r.ReconcileWorkbench(ctx, req, wb)
+	require.NoError(t, err)
+
+	deployment := getDeployment(t, cli, ns, wb.ComponentName())
+	assert.Nil(t, deployment.Spec.Template.Spec.TopologySpreadConstraints)
+}

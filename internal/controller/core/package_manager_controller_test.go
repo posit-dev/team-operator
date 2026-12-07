@@ -492,3 +492,52 @@ func TestPackageManagerReconciler_SleepOverridesCommand(t *testing.T) {
 	assert.Equal(t, []string{"sleep"}, container.Command)
 	assert.Equal(t, []string{"infinity"}, container.Args)
 }
+
+func newPMForTSC(ns, name string) *positcov1beta1.PackageManager {
+	return &positcov1beta1.PackageManager{
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "PackageManager",
+			APIVersion: "core.posit.team/v1beta1",
+		},
+		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, UID: types.UID(name + "-uid")},
+		Spec: positcov1beta1.PackageManagerSpec{
+			Image: "ghcr.io/rstudio/rstudio-pm:test",
+			Secret: positcov1beta1.SecretConfig{
+				Type: product.SiteSecretKubernetes,
+			},
+			Config: &positcov1beta1.PackageManagerConfig{},
+		},
+	}
+}
+
+func reconcilePMForTSC(t *testing.T, pm *positcov1beta1.PackageManager) *appsv1.Deployment {
+	t.Helper()
+	ctx := context.Background()
+
+	fakeEnv := localtest.FakeTestEnv{}
+	cli, scheme, log := fakeEnv.Start(loadSchemes)
+	r := &PackageManagerReconciler{Client: cli, Scheme: scheme, Log: log}
+	ctx = logr.NewContext(ctx, log)
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: pm.Namespace, Name: pm.Name}}
+
+	require.NoError(t, cli.Create(ctx, pm))
+	_, err := r.ensureDeployedService(ctx, req, pm)
+	require.NoError(t, err)
+
+	dep := &appsv1.Deployment{}
+	require.NoError(t, cli.Get(ctx, client.ObjectKey{Name: pm.ComponentName(), Namespace: pm.Namespace}, dep))
+	return dep
+}
+
+func TestPackageManagerReconciler_TopologySpreadConstraints(t *testing.T) {
+	pm := newPMForTSC("posit-team", "pm-tsc")
+	pm.Spec.TopologySpreadConstraints = []corev1.TopologySpreadConstraint{archSpread()}
+
+	dep := reconcilePMForTSC(t, pm)
+	assertFilledSpread(t, dep.Spec.Template.Spec.TopologySpreadConstraints, "pm-tsc-packagemanager", "pm-tsc", []string{"pod-template-hash"})
+}
+
+func TestPackageManagerReconciler_TopologySpreadConstraintsUnset(t *testing.T) {
+	dep := reconcilePMForTSC(t, newPMForTSC("posit-team", "pm-no-tsc"))
+	assert.Nil(t, dep.Spec.Template.Spec.TopologySpreadConstraints)
+}

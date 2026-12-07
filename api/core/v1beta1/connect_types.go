@@ -83,6 +83,13 @@ type ConnectSpec struct {
 
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
 
+	// TopologySpreadConstraints controls how Connect pods are spread across topology domains
+	// (for example architectures or zones). If a constraint omits labelSelector, the operator
+	// fills in a selector matching this component's pods. For Deployments, matchLabelKeys defaults
+	// to ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+	// +optional
+	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
+
 	// AddEnv adds arbitrary environment variables to the container env
 	//
 	// Deprecated: use envVars instead. If the same variable name is set in both

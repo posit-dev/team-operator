@@ -42,6 +42,13 @@ type PackageManagerSpec struct {
 
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
 
+	// TopologySpreadConstraints controls how Package Manager pods are spread across topology domains
+	// (for example architectures or zones). If a constraint omits labelSelector, the operator
+	// fills in a selector matching this component's pods. For Deployments, matchLabelKeys defaults
+	// to ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+	// +optional
+	TopologySpreadConstraints []v1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
+
 	// Resources sets the server container's resource requests/limits.
 	// If unset, product defaults are applied. Setting this replaces the defaults entirely.
 	Resources *v1.ResourceRequirements `json:"resources,omitempty"`

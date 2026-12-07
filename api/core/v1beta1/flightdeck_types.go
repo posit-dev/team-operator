@@ -30,6 +30,13 @@ type FlightdeckSpec struct {
 	// +kubebuilder:default=1
 	Replicas int `json:"replicas,omitempty"`
 
+	// TopologySpreadConstraints controls how Flightdeck pods are spread across topology domains
+	// (for example architectures or zones). If a constraint omits labelSelector, the operator
+	// fills in a selector matching this component's pods. For Deployments, matchLabelKeys defaults
+	// to ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+	// +optional
+	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
+
 	// FeatureEnabler controls which features are enabled in Flightdeck
 	FeatureEnabler FeatureEnablerConfig `json:"featureEnabler,omitempty"`
 

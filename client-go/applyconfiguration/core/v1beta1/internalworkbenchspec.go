@@ -22,6 +22,7 @@ type InternalWorkbenchSpecApplyConfiguration struct {
 	Volume                        *product.VolumeSpec                                      `json:"volume,omitempty"`
 	AdditionalVolumes             []product.VolumeSpec                                     `json:"additionalVolumes,omitempty"`
 	NodeSelector                  map[string]string                                        `json:"nodeSelector,omitempty"`
+	TopologySpreadConstraints     []v1.TopologySpreadConstraint                            `json:"topologySpreadConstraints,omitempty"`
 	Resources                     *v1.ResourceRequirements                                 `json:"resources,omitempty"`
 	Tolerations                   []v1.Toleration                                          `json:"tolerations,omitempty"`
 	SessionTolerations            []v1.Toleration                                          `json:"sessionTolerations,omitempty"`
@@ -135,6 +136,16 @@ func (b *InternalWorkbenchSpecApplyConfiguration) WithNodeSelector(entries map[s
 	}
 	for k, v := range entries {
 		b.NodeSelector[k] = v
+	}
+	return b
+}
+
+// WithTopologySpreadConstraints adds the given value to the TopologySpreadConstraints field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, values provided by each call will be appended to the TopologySpreadConstraints field.
+func (b *InternalWorkbenchSpecApplyConfiguration) WithTopologySpreadConstraints(values ...v1.TopologySpreadConstraint) *InternalWorkbenchSpecApplyConfiguration {
+	for i := range values {
+		b.TopologySpreadConstraints = append(b.TopologySpreadConstraints, values[i])
 	}
 	return b
 }

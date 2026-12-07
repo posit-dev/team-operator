@@ -12,15 +12,16 @@ import (
 // InternalChronicleSpecApplyConfiguration represents a declarative configuration of the InternalChronicleSpec type for use
 // with apply.
 type InternalChronicleSpecApplyConfiguration struct {
-	Enabled         *bool                    `json:"enabled,omitempty"`
-	Teardown        *bool                    `json:"teardown,omitempty"`
-	NodeSelector    map[string]string        `json:"nodeSelector,omitempty"`
-	Resources       *v1.ResourceRequirements `json:"resources,omitempty"`
-	Image           *string                  `json:"image,omitempty"`
-	AddEnv          map[string]string        `json:"addEnv,omitempty"`
-	ImagePullPolicy *v1.PullPolicy           `json:"imagePullPolicy,omitempty"`
-	S3Bucket        *string                  `json:"s3Bucket,omitempty"`
-	AgentImage      *string                  `json:"agentImage,omitempty"`
+	Enabled                   *bool                         `json:"enabled,omitempty"`
+	Teardown                  *bool                         `json:"teardown,omitempty"`
+	NodeSelector              map[string]string             `json:"nodeSelector,omitempty"`
+	TopologySpreadConstraints []v1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
+	Resources                 *v1.ResourceRequirements      `json:"resources,omitempty"`
+	Image                     *string                       `json:"image,omitempty"`
+	AddEnv                    map[string]string             `json:"addEnv,omitempty"`
+	ImagePullPolicy           *v1.PullPolicy                `json:"imagePullPolicy,omitempty"`
+	S3Bucket                  *string                       `json:"s3Bucket,omitempty"`
+	AgentImage                *string                       `json:"agentImage,omitempty"`
 }
 
 // InternalChronicleSpecApplyConfiguration constructs a declarative configuration of the InternalChronicleSpec type for use with
@@ -55,6 +56,16 @@ func (b *InternalChronicleSpecApplyConfiguration) WithNodeSelector(entries map[s
 	}
 	for k, v := range entries {
 		b.NodeSelector[k] = v
+	}
+	return b
+}
+
+// WithTopologySpreadConstraints adds the given value to the TopologySpreadConstraints field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, values provided by each call will be appended to the TopologySpreadConstraints field.
+func (b *InternalChronicleSpecApplyConfiguration) WithTopologySpreadConstraints(values ...v1.TopologySpreadConstraint) *InternalChronicleSpecApplyConfiguration {
+	for i := range values {
+		b.TopologySpreadConstraints = append(b.TopologySpreadConstraints, values[i])
 	}
 	return b
 }

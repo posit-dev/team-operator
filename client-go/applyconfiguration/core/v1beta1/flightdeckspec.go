@@ -12,21 +12,22 @@ import (
 // FlightdeckSpecApplyConfiguration represents a declarative configuration of the FlightdeckSpec type for use
 // with apply.
 type FlightdeckSpecApplyConfiguration struct {
-	SiteName             *string                                 `json:"siteName,omitempty"`
-	Image                *string                                 `json:"image,omitempty"`
-	ImagePullPolicy      *v1.PullPolicy                          `json:"imagePullPolicy,omitempty"`
-	Port                 *int32                                  `json:"port,omitempty"`
-	Replicas             *int                                    `json:"replicas,omitempty"`
-	FeatureEnabler       *FeatureEnablerConfigApplyConfiguration `json:"featureEnabler,omitempty"`
-	Domain               *string                                 `json:"domain,omitempty"`
-	IngressClass         *string                                 `json:"ingressClass,omitempty"`
-	IngressAnnotations   map[string]string                       `json:"ingressAnnotations,omitempty"`
-	ImagePullSecrets     []string                                `json:"imagePullSecrets,omitempty"`
-	AwsAccountId         *string                                 `json:"awsAccountId,omitempty"`
-	ClusterDate          *string                                 `json:"clusterDate,omitempty"`
-	WorkloadCompoundName *string                                 `json:"workloadCompoundName,omitempty"`
-	LogLevel             *string                                 `json:"logLevel,omitempty"`
-	LogFormat            *string                                 `json:"logFormat,omitempty"`
+	SiteName                  *string                                 `json:"siteName,omitempty"`
+	Image                     *string                                 `json:"image,omitempty"`
+	ImagePullPolicy           *v1.PullPolicy                          `json:"imagePullPolicy,omitempty"`
+	Port                      *int32                                  `json:"port,omitempty"`
+	Replicas                  *int                                    `json:"replicas,omitempty"`
+	TopologySpreadConstraints []v1.TopologySpreadConstraint           `json:"topologySpreadConstraints,omitempty"`
+	FeatureEnabler            *FeatureEnablerConfigApplyConfiguration `json:"featureEnabler,omitempty"`
+	Domain                    *string                                 `json:"domain,omitempty"`
+	IngressClass              *string                                 `json:"ingressClass,omitempty"`
+	IngressAnnotations        map[string]string                       `json:"ingressAnnotations,omitempty"`
+	ImagePullSecrets          []string                                `json:"imagePullSecrets,omitempty"`
+	AwsAccountId              *string                                 `json:"awsAccountId,omitempty"`
+	ClusterDate               *string                                 `json:"clusterDate,omitempty"`
+	WorkloadCompoundName      *string                                 `json:"workloadCompoundName,omitempty"`
+	LogLevel                  *string                                 `json:"logLevel,omitempty"`
+	LogFormat                 *string                                 `json:"logFormat,omitempty"`
 }
 
 // FlightdeckSpecApplyConfiguration constructs a declarative configuration of the FlightdeckSpec type for use with
@@ -72,6 +73,16 @@ func (b *FlightdeckSpecApplyConfiguration) WithPort(value int32) *FlightdeckSpec
 // If called multiple times, the Replicas field is set to the value of the last call.
 func (b *FlightdeckSpecApplyConfiguration) WithReplicas(value int) *FlightdeckSpecApplyConfiguration {
 	b.Replicas = &value
+	return b
+}
+
+// WithTopologySpreadConstraints adds the given value to the TopologySpreadConstraints field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, values provided by each call will be appended to the TopologySpreadConstraints field.
+func (b *FlightdeckSpecApplyConfiguration) WithTopologySpreadConstraints(values ...v1.TopologySpreadConstraint) *FlightdeckSpecApplyConfiguration {
+	for i := range values {
+		b.TopologySpreadConstraints = append(b.TopologySpreadConstraints, values[i])
+	}
 	return b
 }
 

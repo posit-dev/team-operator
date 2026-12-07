@@ -71,11 +71,12 @@ func (r *SiteReconciler) reconcileChronicle(ctx context.Context, req controllerr
 				LocalStorage: nil,
 				// ^^ NOTE: the storage settings are set below
 			},
-			ImagePullSecrets: site.Spec.ImagePullSecrets,
-			NodeSelector:     site.Spec.Chronicle.NodeSelector,
-			Resources:        site.Spec.Chronicle.Resources,
-			AddEnv:           site.Spec.Chronicle.AddEnv,
-			Image:            chronicleServerImage,
+			ImagePullSecrets:          site.Spec.ImagePullSecrets,
+			NodeSelector:              site.Spec.Chronicle.NodeSelector,
+			TopologySpreadConstraints: site.Spec.Chronicle.TopologySpreadConstraints,
+			Resources:                 site.Spec.Chronicle.Resources,
+			AddEnv:                    site.Spec.Chronicle.AddEnv,
+			Image:                     chronicleServerImage,
 		}
 
 		// configure storage mechanism based on whether s3 bucket is set...

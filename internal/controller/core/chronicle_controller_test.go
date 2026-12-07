@@ -182,3 +182,37 @@ func TestChronicleReconciler_ResourcesOverride(t *testing.T) {
 	_, hasCPULimit := resources.Limits[corev1.ResourceCPU]
 	assert.False(t, hasCPULimit, "override with no CPU limit should not introduce one")
 }
+
+func TestChronicleReconciler_TopologySpreadConstraints(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	name := "chronicle-tsc"
+
+	c := newChronicle(ns, name)
+	c.Spec.TopologySpreadConstraints = []corev1.TopologySpreadConstraint{archSpread()}
+	ctx, r, req := initChronicleReconciler(t, ctx, ns, name, c)
+
+	_, err := r.ensureDeployedService(ctx, req, c)
+	require.NoError(t, err)
+
+	sts := &appsv1.StatefulSet{}
+	require.NoError(t, r.Get(ctx, client.ObjectKey{Name: c.ComponentName(), Namespace: ns}, sts))
+	// StatefulSet: matchLabelKeys is not defaulted (no pod-template-hash label on its pods)
+	assertFilledSpread(t, sts.Spec.Template.Spec.TopologySpreadConstraints, "chronicle-tsc-chronicle", "chronicle-tsc", nil)
+}
+
+func TestChronicleReconciler_TopologySpreadConstraintsUnset(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	name := "chronicle-no-tsc"
+
+	c := newChronicle(ns, name)
+	ctx, r, req := initChronicleReconciler(t, ctx, ns, name, c)
+
+	_, err := r.ensureDeployedService(ctx, req, c)
+	require.NoError(t, err)
+
+	sts := &appsv1.StatefulSet{}
+	require.NoError(t, r.Get(ctx, client.ObjectKey{Name: c.ComponentName(), Namespace: ns}, sts))
+	assert.Nil(t, sts.Spec.Template.Spec.TopologySpreadConstraints)
+}

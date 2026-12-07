@@ -789,3 +789,44 @@ func TestConnectReconciler_Suspended(t *testing.T) {
 	assert.Equal(t, metav1.ConditionFalse, progressCond.Status)
 	assert.Equal(t, status.ReasonSuspended, progressCond.Reason)
 }
+
+func TestConnectReconciler_TopologySpreadConstraints(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	name := "connect-tsc"
+
+	ctx, r, req, cli := initConnectReconciler(t, ctx, ns, name)
+
+	c := defineDefaultConnect(t, ns, name)
+	c.Spec.TopologySpreadConstraints = []corev1.TopologySpreadConstraint{archSpread()}
+
+	err := internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Connect{}, c)
+	require.NoError(t, err)
+	c = getConnect(t, cli, ns, name)
+
+	res, err := r.ReconcileConnect(ctx, req, c)
+	require.NoError(t, err)
+	require.True(t, res.IsZero())
+
+	deployment := getDeployment(t, cli, ns, c.ComponentName())
+	assertFilledSpread(t, deployment.Spec.Template.Spec.TopologySpreadConstraints, "connect-tsc-connect", "connect-tsc", []string{"pod-template-hash"})
+}
+
+func TestConnectReconciler_TopologySpreadConstraintsUnset(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	name := "connect-no-tsc"
+
+	ctx, r, req, cli := initConnectReconciler(t, ctx, ns, name)
+
+	c := defineDefaultConnect(t, ns, name)
+	err := internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Connect{}, c)
+	require.NoError(t, err)
+	c = getConnect(t, cli, ns, name)
+
+	_, err = r.ReconcileConnect(ctx, req, c)
+	require.NoError(t, err)
+
+	deployment := getDeployment(t, cli, ns, c.ComponentName())
+	assert.Nil(t, deployment.Spec.Template.Spec.TopologySpreadConstraints)
+}

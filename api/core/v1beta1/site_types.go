@@ -169,6 +169,13 @@ type InternalFlightdeckSpec struct {
 	// Replicas is the number of Flightdeck pods to run
 	Replicas int `json:"replicas,omitempty"`
 
+	// TopologySpreadConstraints controls how Flightdeck pods are spread across topology domains
+	// (for example architectures or zones). If a constraint omits labelSelector, the operator
+	// fills in a selector matching this component's pods. For Deployments, matchLabelKeys defaults
+	// to ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+	// +optional
+	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
+
 	// FeatureEnabler controls which features are enabled in Flightdeck
 	FeatureEnabler FeatureEnablerConfig `json:"featureEnabler,omitempty"`
 
@@ -212,6 +219,13 @@ type InternalPackageManagerSpec struct {
 	Volume *product.VolumeSpec `json:"volume,omitempty"`
 
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
+
+	// TopologySpreadConstraints controls how Package Manager pods are spread across topology domains
+	// (for example architectures or zones). If a constraint omits labelSelector, the operator
+	// fills in a selector matching this component's pods. For Deployments, matchLabelKeys defaults
+	// to ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+	// +optional
+	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
 
 	// Resources sets the server container's resource requests/limits.
 	// If unset, product defaults are applied. Setting this replaces the defaults entirely.
@@ -295,6 +309,13 @@ type InternalConnectSpec struct {
 	Volume *product.VolumeSpec `json:"volume,omitempty"`
 
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
+
+	// TopologySpreadConstraints controls how Connect pods are spread across topology domains
+	// (for example architectures or zones). If a constraint omits labelSelector, the operator
+	// fills in a selector matching this component's pods. For Deployments, matchLabelKeys defaults
+	// to ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+	// +optional
+	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
 
 	// Resources sets the server container's resource requests/limits.
 	// If unset, product defaults are applied. Setting this replaces the defaults entirely.
@@ -437,6 +458,13 @@ type InternalWorkbenchSpec struct {
 
 	// NodeSelector that is applied universally to server and sessions
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
+
+	// TopologySpreadConstraints controls how Workbench server pods are spread across topology
+	// domains (server pods only, not sessions). If a constraint omits labelSelector, the operator
+	// fills in a selector matching the Workbench server pods. matchLabelKeys defaults to
+	// ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+	// +optional
+	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
 
 	// Resources sets the server container's resource requests/limits.
 	// If unset, product defaults are applied. Setting this replaces the defaults entirely.
@@ -699,6 +727,13 @@ type InternalChronicleSpec struct {
 	Teardown *bool `json:"teardown,omitempty"`
 
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
+
+	// TopologySpreadConstraints controls how Chronicle server pods are spread across topology domains
+	// (for example architectures or zones). If a constraint omits labelSelector, the operator
+	// fills in a selector matching this component's pods. Chronicle runs as a
+	// StatefulSet, so matchLabelKeys is not defaulted.
+	// +optional
+	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
 
 	// Resources sets the chronicle-server container's resource requests/limits.
 	// If unset, product defaults are applied. Setting this replaces the defaults entirely.

@@ -27,6 +27,13 @@ type ChronicleSpec struct {
 
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
 
+	// TopologySpreadConstraints controls how Chronicle server pods are spread across topology domains
+	// (for example architectures or zones). If a constraint omits labelSelector, the operator
+	// fills in a selector matching this component's pods. Chronicle runs as a
+	// StatefulSet, so matchLabelKeys is not defaulted.
+	// +optional
+	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
+
 	// Resources sets the chronicle-server container's resource requests/limits.
 	// If unset, product defaults are applied. Setting this replaces the defaults entirely.
 	Resources *corev1.ResourceRequirements `json:"resources,omitempty"`

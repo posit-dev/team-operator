@@ -58,6 +58,13 @@ type WorkbenchSpec struct {
 
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
 
+	// TopologySpreadConstraints controls how Workbench server pods are spread across topology
+	// domains (server pods only, not sessions). If a constraint omits labelSelector, the operator
+	// fills in a selector matching the Workbench server pods. matchLabelKeys defaults to
+	// ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+	// +optional
+	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
+
 	// Resources sets the server container's resource requests/limits.
 	// If unset, product defaults are applied. Setting this replaces the defaults entirely.
 	Resources *corev1.ResourceRequirements `json:"resources,omitempty"`

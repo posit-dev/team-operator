@@ -288,9 +288,10 @@ func (r *FlightdeckReconciler) reconcileFlightdeckResources(
 					Labels: fd.KubernetesLabels(),
 				},
 				Spec: corev1.PodSpec{
-					EnableServiceLinks: ptr.To(false),
-					ImagePullSecrets:   pullSecrets,
-					ServiceAccountName: fd.ComponentName(),
+					EnableServiceLinks:        ptr.To(false),
+					ImagePullSecrets:          pullSecrets,
+					ServiceAccountName:        fd.ComponentName(),
+					TopologySpreadConstraints: positcov1beta1.ComponentSpecTopologySpreadConstraints(fd, fd.Spec.TopologySpreadConstraints, true),
 					Containers: []corev1.Container{
 						{
 							Name:            "flightdeck",

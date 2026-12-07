@@ -281,6 +281,7 @@ func (r *SiteReconciler) reconcileWorkbench(
 			AdditionalVolumes:            additionalVolumes,
 			ImagePullSecrets:             site.Spec.ImagePullSecrets,
 			NodeSelector:                 site.Spec.Workbench.NodeSelector,
+			TopologySpreadConstraints:    site.Spec.Workbench.TopologySpreadConstraints,
 			Resources:                    site.Spec.Workbench.Resources,
 			Tolerations:                  site.Spec.Workbench.Tolerations,
 			AddEnv:                       site.Spec.Workbench.AddEnv,

@@ -339,6 +339,7 @@ Team Operator uses two namespaces:
 - [Workbench Configuration](guides/workbench-configuration.md) - Interactive development environment setup
 - [Connect Configuration](guides/connect-configuration.md) - Publishing platform configuration
 - [Package Manager Configuration](guides/packagemanager-configuration.md) - Package repository management
+- [Topology Spread Constraints](guides/topology-spread.md) - Spreading product pods across zones, nodes, or architectures
 
 ### Authentication and Security
 

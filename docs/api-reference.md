@@ -142,6 +142,7 @@ The Connect CRD manages standalone Posit Connect deployments. When using the Sit
 | `.spec.ingressAnnotations` | `map[string]string` | No | Ingress annotations |
 | `.spec.imagePullSecrets` | `[]string` | No | Image pull secrets |
 | `.spec.nodeSelector` | `map[string]string` | No | Node selector for pod scheduling |
+| `.spec.topologySpreadConstraints` | `[]TopologySpreadConstraint` | No | Spread Connect pods across topology domains. Empty or unset renders no constraints. See the [Topology Spread Constraints guide](guides/topology-spread.md) |
 | `.spec.addEnv` | `map[string]string` | No | Additional environment variables. **Deprecated:** use `envVars`; on a name conflict `envVars` wins. |
 | `.spec.envVars` | `[]EnvVar` | No | Environment variables for the container, supporting `valueFrom` (e.g. `secretKeyRef`) |
 | `.spec.offHostExecution` | `bool` | No | Enable off-host execution (Kubernetes launcher) |
@@ -231,6 +232,7 @@ The Workbench CRD manages standalone Posit Workbench deployments. When using the
 | `.spec.ingressAnnotations` | `map[string]string` | No | Ingress annotations |
 | `.spec.imagePullSecrets` | `[]string` | No | Image pull secrets |
 | `.spec.nodeSelector` | `map[string]string` | No | Node selector for pod scheduling |
+| `.spec.topologySpreadConstraints` | `[]TopologySpreadConstraint` | No | Spread Workbench server pods across topology domains. Server pods only, not sessions. Empty or unset renders no constraints. See the [Topology Spread Constraints guide](guides/topology-spread.md) |
 | `.spec.tolerations` | `[]Toleration` | No | Pod tolerations |
 | `.spec.addEnv` | `map[string]string` | No | Additional environment variables. **Deprecated:** use `envVars`; on a name conflict `envVars` wins. |
 | `.spec.envVars` | `[]EnvVar` | No | Environment variables for the container, supporting `valueFrom` (e.g. `secretKeyRef`) |
@@ -315,6 +317,7 @@ The PackageManager CRD manages standalone Posit Package Manager deployments. Whe
 | `.spec.ingressAnnotations` | `map[string]string` | No | Ingress annotations |
 | `.spec.imagePullSecrets` | `[]string` | No | Image pull secrets |
 | `.spec.nodeSelector` | `map[string]string` | No | Node selector for pod scheduling |
+| `.spec.topologySpreadConstraints` | `[]TopologySpreadConstraint` | No | Spread Package Manager pods across topology domains. Empty or unset renders no constraints. See the [Topology Spread Constraints guide](guides/topology-spread.md) |
 | `.spec.addEnv` | `map[string]string` | No | Additional environment variables. **Deprecated:** use `envVars`; on a name conflict `envVars` wins. |
 | `.spec.envVars` | `[]EnvVar` | No | Environment variables for the container, supporting `valueFrom` (e.g. `secretKeyRef`) |
 | `.spec.image` | `string` | No | Package Manager container image |
@@ -382,6 +385,7 @@ The Chronicle CRD manages Posit Chronicle deployments for usage tracking and aud
 | `.spec.config` | `ChronicleConfig` | No | Chronicle application configuration |
 | `.spec.imagePullSecrets` | `[]string` | No | Image pull secrets |
 | `.spec.nodeSelector` | `map[string]string` | No | Node selector for pod scheduling |
+| `.spec.topologySpreadConstraints` | `[]TopologySpreadConstraint` | No | Spread Chronicle server pods across topology domains. Empty or unset renders no constraints. See the [Topology Spread Constraints guide](guides/topology-spread.md) |
 | `.spec.addEnv` | `map[string]string` | No | Additional environment variables |
 | `.spec.image` | `string` | No | Chronicle container image |
 | `.spec.awsAccountId` | `string` | No | AWS Account ID for IAM annotations |
@@ -502,6 +506,7 @@ The Flightdeck CRD manages the Posit Team landing page dashboard.
 | `.spec.imagePullPolicy` | `PullPolicy` | No | Image pull policy |
 | `.spec.port` | `int32` | No | Container listening port (default: 8080) |
 | `.spec.replicas` | `int` | No | Number of replicas (default: 1) |
+| `.spec.topologySpreadConstraints` | `[]TopologySpreadConstraint` | No | Spread Flightdeck pods across topology domains. Empty or unset renders no constraints. See the [Topology Spread Constraints guide](guides/topology-spread.md) |
 | `.spec.featureEnabler` | `FeatureEnablerConfig` | No | Feature toggles |
 | `.spec.domain` | `string` | No | Domain name for ingress |
 | `.spec.ingressClass` | `string` | No | Ingress class to use |
@@ -722,6 +727,7 @@ These types are used within the Site CRD for product configuration.
 | `.image` | `string` | Container image |
 | `.imagePullPolicy` | `PullPolicy` | Image pull policy |
 | `.replicas` | `int` | Number of replicas |
+| `.topologySpreadConstraints` | `[]TopologySpreadConstraint` | Spread Flightdeck pods across topology domains. See the [Topology Spread Constraints guide](guides/topology-spread.md) |
 | `.featureEnabler` | `FeatureEnablerConfig` | Feature toggles |
 | `.logLevel` | `string` | Log level (default: "info") |
 | `.logFormat` | `string` | Log format (default: "text") |
@@ -735,6 +741,7 @@ These types are used within the Site CRD for product configuration.
 | `.license` | `LicenseSpec` | License configuration |
 | `.volume` | `*VolumeSpec` | Data volume |
 | `.nodeSelector` | `map[string]string` | Node selector |
+| `.topologySpreadConstraints` | `[]TopologySpreadConstraint` | Spread Package Manager pods across topology domains. Empty or unset renders no constraints. See the [Topology Spread Constraints guide](guides/topology-spread.md) |
 | `.addEnv` | `map[string]string` | Environment variables. **Deprecated:** use `envVars`; on a name conflict `envVars` wins. |
 | `.envVars` | `[]EnvVar` | Environment variables for the container, supporting `valueFrom` (e.g. `secretKeyRef`) |
 | `.image` | `string` | Container image |
@@ -754,6 +761,7 @@ These types are used within the Site CRD for product configuration.
 | `.license` | `LicenseSpec` | License configuration |
 | `.volume` | `*VolumeSpec` | Data volume |
 | `.nodeSelector` | `map[string]string` | Node selector |
+| `.topologySpreadConstraints` | `[]TopologySpreadConstraint` | Spread Connect pods across topology domains. Empty or unset renders no constraints. See the [Topology Spread Constraints guide](guides/topology-spread.md) |
 | `.auth` | `AuthSpec` | Authentication configuration |
 | `.addEnv` | `map[string]string` | Environment variables. **Deprecated:** use `envVars`; on a name conflict `envVars` wins. |
 | `.envVars` | `[]EnvVar` | Environment variables for the container, supporting `valueFrom` (e.g. `secretKeyRef`) |
@@ -782,6 +790,7 @@ These types are used within the Site CRD for product configuration.
 | `.volume` | `*VolumeSpec` | Home directory volume |
 | `.additionalVolumes` | `[]VolumeSpec` | Additional volumes |
 | `.nodeSelector` | `map[string]string` | Node selector |
+| `.topologySpreadConstraints` | `[]TopologySpreadConstraint` | Spread Workbench server pods across topology domains. Server pods only, not sessions. Empty or unset renders no constraints. See the [Topology Spread Constraints guide](guides/topology-spread.md) |
 | `.tolerations` | `[]Toleration` | Pod tolerations |
 | `.sessionTolerations` | `[]Toleration` | Session-only tolerations |
 | `.createUsersAutomatically` | `bool` | Auto-create users |
@@ -814,6 +823,7 @@ These types are used within the Site CRD for product configuration.
 | `.enabled` | `*bool` | Controls whether Chronicle is running (default: `true`). Setting to `false` suspends Chronicle: stops the StatefulSet and removes the service. |
 | `.teardown` | `*bool` | Permanently destroys all Chronicle resources. Only takes effect when `enabled` is `false` (default: `false`). |
 | `.nodeSelector` | `map[string]string` | Node selector |
+| `.topologySpreadConstraints` | `[]TopologySpreadConstraint` | Spread Chronicle server pods across topology domains. Empty or unset renders no constraints. See the [Topology Spread Constraints guide](guides/topology-spread.md) |
 | `.image` | `string` | Container image |
 | `.addEnv` | `map[string]string` | Environment variables |
 | `.imagePullPolicy` | `PullPolicy` | Image pull policy |

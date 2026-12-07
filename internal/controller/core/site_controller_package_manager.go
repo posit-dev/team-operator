@@ -100,6 +100,7 @@ func (r *SiteReconciler) reconcilePackageManager(
 			ImagePullSecrets:             site.Spec.ImagePullSecrets,
 			ChronicleAgentImage:          site.Spec.Chronicle.AgentImage,
 			NodeSelector:                 site.Spec.PackageManager.NodeSelector,
+			TopologySpreadConstraints:    site.Spec.PackageManager.TopologySpreadConstraints,
 			Resources:                    site.Spec.PackageManager.Resources,
 			AddEnv:                       site.Spec.PackageManager.AddEnv,
 			EnvVars:                      site.Spec.PackageManager.EnvVars,
