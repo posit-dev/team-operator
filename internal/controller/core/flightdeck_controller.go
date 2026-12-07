@@ -291,7 +291,7 @@ func (r *FlightdeckReconciler) reconcileFlightdeckResources(
 					EnableServiceLinks:        ptr.To(false),
 					ImagePullSecrets:          pullSecrets,
 					ServiceAccountName:        fd.ComponentName(),
-					TopologySpreadConstraints: positcov1beta1.ComponentSpecTopologySpreadConstraints(fd, fd.Spec.TopologySpreadConstraints, true),
+					TopologySpreadConstraints: positcov1beta1.ComponentSpecTopologySpreadConstraints(fd.Spec.TopologySpreadConstraints, fd, true),
 					Containers: []corev1.Container{
 						{
 							Name:            "flightdeck",

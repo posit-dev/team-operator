@@ -676,7 +676,7 @@ func (r *ConnectReconciler) ensureDeployedService(ctx context.Context, req ctrl.
 				Spec: corev1.PodSpec{
 					EnableServiceLinks:        ptr.To(false),
 					NodeSelector:              c.Spec.NodeSelector,
-					TopologySpreadConstraints: positcov1beta1.ComponentSpecTopologySpreadConstraints(c, c.Spec.TopologySpreadConstraints, true),
+					TopologySpreadConstraints: positcov1beta1.ComponentSpecTopologySpreadConstraints(c.Spec.TopologySpreadConstraints, c, true),
 					ImagePullSecrets:          pullSecrets,
 					ServiceAccountName:        maybeServiceAccountName,
 					// TODO: go back to automounting service token...

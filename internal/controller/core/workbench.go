@@ -926,7 +926,7 @@ func (r *WorkbenchReconciler) ensureDeployedService(ctx context.Context, req ctr
 				Spec: corev1.PodSpec{
 					EnableServiceLinks:           ptr.To(false),
 					NodeSelector:                 w.Spec.NodeSelector,
-					TopologySpreadConstraints:    positcov1beta1.ComponentSpecTopologySpreadConstraints(w, w.Spec.TopologySpreadConstraints, true),
+					TopologySpreadConstraints:    positcov1beta1.ComponentSpecTopologySpreadConstraints(w.Spec.TopologySpreadConstraints, w, true),
 					ImagePullSecrets:             pullSecrets,
 					ServiceAccountName:           maybeServiceAccountName,
 					AutomountServiceAccountToken: ptr.To(true),

@@ -87,6 +87,7 @@ type ConnectSpec struct {
 	// (for example architectures or zones). If a constraint omits labelSelector, the operator
 	// fills in a selector matching this component's pods. For Deployments, matchLabelKeys defaults
 	// to ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+	// Composes with the operator's built-in hostname-keyed soft anti-affinity.
 	// +optional
 	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
 

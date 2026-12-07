@@ -70,6 +70,29 @@ type SecretConfig struct {
 	Type      product.SiteSecretType `json:"type,omitempty"`
 }
 
+// componentSelector is the label-identity selector for a component's own pods —
+// shared by anti-affinity and topology spread so both target the same pod set.
+func componentSelector(p product.KubernetesLabelser) *metav1.LabelSelector {
+	return &metav1.LabelSelector{
+		MatchExpressions: []metav1.LabelSelectorRequirement{
+			{
+				Key:      KubernetesInstanceLabelKey,
+				Operator: metav1.LabelSelectorOpIn,
+				Values: []string{
+					p.KubernetesLabels()[KubernetesInstanceLabelKey],
+				},
+			},
+			{
+				Key:      SiteLabelKey,
+				Operator: metav1.LabelSelectorOpIn,
+				Values: []string{
+					p.KubernetesLabels()[SiteLabelKey],
+				},
+			},
+		},
+	}
+}
+
 // ComponentSpecPodAntiAffinity generates a *corev1.PodAntiAffinity suitable for use in a
 // given component's deployment template spec to inform kubernetes to place pod replicas
 // on separate nodes when possible.
@@ -79,68 +102,54 @@ func ComponentSpecPodAntiAffinity(p product.KubernetesLabelser, namespace string
 			{
 				Weight: 1,
 				PodAffinityTerm: corev1.PodAffinityTerm{
-					TopologyKey: "kubernetes.io/hostname",
-					Namespaces:  []string{namespace},
-					LabelSelector: &metav1.LabelSelector{
-						MatchExpressions: []metav1.LabelSelectorRequirement{
-							{
-								Key:      KubernetesInstanceLabelKey,
-								Operator: metav1.LabelSelectorOpIn,
-								Values: []string{
-									p.KubernetesLabels()[KubernetesInstanceLabelKey],
-								},
-							},
-							{
-								Key:      SiteLabelKey,
-								Operator: metav1.LabelSelectorOpIn,
-								Values: []string{
-									p.KubernetesLabels()[SiteLabelKey],
-								},
-							},
-						},
-					},
+					TopologyKey:   "kubernetes.io/hostname",
+					Namespaces:    []string{namespace},
+					LabelSelector: componentSelector(p),
 				},
 			},
 		},
 	}
 }
 
-// PodTemplateHashLabelKey is the label the Deployment controller adds to every ReplicaSet's pods.
-const PodTemplateHashLabelKey = "pod-template-hash"
+// podTemplateHashLabelKey is the label the Deployment controller adds to every ReplicaSet's pods.
+const podTemplateHashLabelKey = "pod-template-hash"
 
-// ComponentSpecTopologySpreadConstraints returns a deep copy of tscs prepared for a component's
-// pod template. It returns nil for empty input so unset configuration renders no constraints.
+// ComponentSpecTopologySpreadConstraints returns a deep copy of constraints prepared for a
+// component's pod template. It returns nil for empty input so unset configuration renders no
+// constraints.
 //
-// A constraint without a LabelSelector gets one matching the component's pods (the same
-// instance and site labels the pod anti-affinity uses), leaving out any key already in
-// MatchLabelKeys since the API server rejects a key in both. When isDeployment is true, an empty
-// MatchLabelKeys defaults to ["pod-template-hash"] so pods of old ReplicaSets are not counted
-// during a rollout; this is skipped if the selector already constrains that key, because the
-// API server rejects the overlap. User-provided selectors and matchLabelKeys are kept as-is.
-func ComponentSpecTopologySpreadConstraints(p product.KubernetesLabelser, tscs []corev1.TopologySpreadConstraint, isDeployment bool) []corev1.TopologySpreadConstraint {
-	if len(tscs) == 0 {
+// A constraint with a nil LabelSelector gets componentSelector (the same instance and site
+// labels the pod anti-affinity uses), leaving out any key already in MatchLabelKeys since the
+// API server rejects a key in both. A nil LabelSelector matches zero pods (Kubernetes
+// semantics: metav1.LabelSelectorAsSelector(nil) returns labels.Nothing()), silently turning
+// maxSkew/whenUnsatisfiable into a no-op, so this default exists to make the common case
+// (spread this component's own replicas) work without the caller re-deriving labels the
+// operator already owns.
+//
+// When isDeployment is true, an empty MatchLabelKeys defaults to ["pod-template-hash"] so
+// pods of old ReplicaSets are not counted during a rollout; this is skipped if the selector
+// already constrains that key, because the API server rejects the overlap. Explicit
+// user-provided selectors and matchLabelKeys are always kept as-is.
+func ComponentSpecTopologySpreadConstraints(
+	constraints []corev1.TopologySpreadConstraint,
+	p product.KubernetesLabelser,
+	isDeployment bool,
+) []corev1.TopologySpreadConstraint {
+	if len(constraints) == 0 {
 		return nil
 	}
-	labels := p.KubernetesLabels()
-	out := make([]corev1.TopologySpreadConstraint, 0, len(tscs))
-	for i := range tscs {
-		c := *tscs[i].DeepCopy()
+	out := make([]corev1.TopologySpreadConstraint, 0, len(constraints))
+	for i := range constraints {
+		c := *constraints[i].DeepCopy()
 		if c.LabelSelector == nil {
-			sel := &metav1.LabelSelector{}
-			for _, key := range []string{KubernetesInstanceLabelKey, SiteLabelKey} {
-				if slices.Contains(c.MatchLabelKeys, key) {
-					continue
-				}
-				sel.MatchExpressions = append(sel.MatchExpressions, metav1.LabelSelectorRequirement{
-					Key:      key,
-					Operator: metav1.LabelSelectorOpIn,
-					Values:   []string{labels[key]},
-				})
-			}
+			sel := componentSelector(p)
+			sel.MatchExpressions = slices.DeleteFunc(sel.MatchExpressions, func(r metav1.LabelSelectorRequirement) bool {
+				return slices.Contains(c.MatchLabelKeys, r.Key)
+			})
 			c.LabelSelector = sel
 		}
-		if isDeployment && len(c.MatchLabelKeys) == 0 && !selectorUsesKey(c.LabelSelector, PodTemplateHashLabelKey) {
-			c.MatchLabelKeys = []string{PodTemplateHashLabelKey}
+		if isDeployment && len(c.MatchLabelKeys) == 0 && !selectorUsesKey(c.LabelSelector, podTemplateHashLabelKey) {
+			c.MatchLabelKeys = []string{podTemplateHashLabelKey}
 		}
 		out = append(out, c)
 	}

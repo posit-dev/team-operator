@@ -290,7 +290,7 @@ func (r *ChronicleReconciler) ensureDeployedService(ctx context.Context, req ctr
 				Spec: corev1.PodSpec{
 					EnableServiceLinks:        ptr.To(false),
 					NodeSelector:              c.Spec.NodeSelector,
-					TopologySpreadConstraints: positcov1beta1.ComponentSpecTopologySpreadConstraints(c, c.Spec.TopologySpreadConstraints, false),
+					TopologySpreadConstraints: positcov1beta1.ComponentSpecTopologySpreadConstraints(c.Spec.TopologySpreadConstraints, c, false),
 					ImagePullSecrets:          pullSecrets,
 					ServiceAccountName:        c.ComponentName(),
 					Containers: []corev1.Container{
