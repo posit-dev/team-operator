@@ -122,10 +122,14 @@ func TestComponentSpecTopologySpreadConstraints_FilledSelectorOmitsMatchLabelKey
 	}, out[0].LabelSelector.MatchExpressions)
 	r.Equal([]string{"posit.team/site"}, out[0].MatchLabelKeys)
 
-	in[0].MatchLabelKeys = []string{"app.kubernetes.io/instance", "posit.team/site"}
-	out = v1beta1.ComponentSpecTopologySpreadConstraints(fiona(), in, false)
-	r.NotNil(out[0].LabelSelector)
-	r.Empty(out[0].LabelSelector.MatchExpressions)
+	both := []string{"app.kubernetes.io/instance", "posit.team/site"}
+	in[0].MatchLabelKeys = both
+	for _, isDeployment := range []bool{false, true} {
+		out = v1beta1.ComponentSpecTopologySpreadConstraints(fiona(), in, isDeployment)
+		r.NotNil(out[0].LabelSelector)
+		r.Empty(out[0].LabelSelector.MatchExpressions)
+		r.Equal(both, out[0].MatchLabelKeys)
+	}
 }
 
 func TestComponentSpecTopologySpreadConstraints_DoesNotMutateInput(t *testing.T) {
