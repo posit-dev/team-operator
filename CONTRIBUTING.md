@@ -116,7 +116,9 @@ just run
 just test
 ```
 
-For tests with envtest (Kubebuilder test framework):
+This runs the unit tests and the envtest (Kubebuilder test framework) tests, the same as CI. The first run downloads the envtest binaries.
+
+To regenerate code first and run fmt and vet as well:
 
 ```bash
 just mtest
@@ -269,10 +271,10 @@ go test -v ./internal/controller/... -run TestReconcile
 
 ### Integration Tests with envtest
 
-The project uses Kubebuilder's envtest for integration testing:
+The project uses Kubebuilder's envtest for integration testing. `just test` sets it up for you:
 
 ```bash
-just mtest
+just test
 ```
 
 This sets up a local Kubernetes API server for testing without requiring a full cluster.
