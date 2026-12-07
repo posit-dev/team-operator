@@ -20,7 +20,7 @@ If the field is unset or empty, nothing is rendered and existing installs are un
 
 For each constraint, the operator adds two things when you leave them out:
 
-- **`labelSelector`**: matches the pods of that one component, using its `app.kubernetes.io/instance` and `posit.team/site` labels (the same selector the pod anti-affinity uses). Without a selector, Kubernetes would count no pods and the constraint would do nothing.
+- **`labelSelector`**: matches the pods of that one component, using its `app.kubernetes.io/instance` and `posit.team/site` labels (the same selector the pod anti-affinity uses). A label you list in your own `matchLabelKeys` is left out of this selector, because the API server rejects a key that appears in both. Without a selector, Kubernetes would count no pods and the constraint would do nothing.
 - **`matchLabelKeys`**: set to `["pod-template-hash"]` for Deployments, so pods from old ReplicaSets are not counted while a rollout is in progress. This is not set for Chronicle (a StatefulSet, which has no `pod-template-hash` label), and it is skipped if your own `labelSelector` already uses `pod-template-hash` (the API server rejects that overlap).
 
 If you set `labelSelector` or `matchLabelKeys` yourself, the operator keeps your values as they are.

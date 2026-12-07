@@ -109,6 +109,25 @@ func TestComponentSpecTopologySpreadConstraints_SkipsHashWhenSelectorUsesIt(t *t
 	r.Nil(v1beta1.ComponentSpecTopologySpreadConstraints(fiona(), byExpr, true)[0].MatchLabelKeys)
 }
 
+func TestComponentSpecTopologySpreadConstraints_FilledSelectorOmitsMatchLabelKeys(t *testing.T) {
+	r := require.New(t)
+	in := []corev1.TopologySpreadConstraint{{
+		TopologyKey: "kubernetes.io/arch", MatchLabelKeys: []string{"posit.team/site"},
+	}}
+
+	out := v1beta1.ComponentSpecTopologySpreadConstraints(fiona(), in, true)
+
+	r.Equal([]metav1.LabelSelectorRequirement{
+		{Key: "app.kubernetes.io/instance", Operator: metav1.LabelSelectorOpIn, Values: []string{"fiona"}},
+	}, out[0].LabelSelector.MatchExpressions)
+	r.Equal([]string{"posit.team/site"}, out[0].MatchLabelKeys)
+
+	in[0].MatchLabelKeys = []string{"app.kubernetes.io/instance", "posit.team/site"}
+	out = v1beta1.ComponentSpecTopologySpreadConstraints(fiona(), in, false)
+	r.NotNil(out[0].LabelSelector)
+	r.Empty(out[0].LabelSelector.MatchExpressions)
+}
+
 func TestComponentSpecTopologySpreadConstraints_DoesNotMutateInput(t *testing.T) {
 	r := require.New(t)
 	in := []corev1.TopologySpreadConstraint{{MaxSkew: 1, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.DoNotSchedule}}

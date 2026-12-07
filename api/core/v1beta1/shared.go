@@ -1,6 +1,8 @@
 package v1beta1
 
 import (
+	"slices"
+
 	"github.com/posit-dev/team-operator/api/product"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -110,7 +112,8 @@ const PodTemplateHashLabelKey = "pod-template-hash"
 // pod template. It returns nil for empty input so unset configuration renders no constraints.
 //
 // A constraint without a LabelSelector gets one matching the component's pods (the same
-// instance and site labels the pod anti-affinity uses). When isDeployment is true, an empty
+// instance and site labels the pod anti-affinity uses), leaving out any key already in
+// MatchLabelKeys since the API server rejects a key in both. When isDeployment is true, an empty
 // MatchLabelKeys defaults to ["pod-template-hash"] so pods of old ReplicaSets are not counted
 // during a rollout; this is skipped if the selector already constrains that key, because the
 // API server rejects the overlap. User-provided selectors and matchLabelKeys are kept as-is.
@@ -123,20 +126,18 @@ func ComponentSpecTopologySpreadConstraints(p product.KubernetesLabelser, tscs [
 	for i := range tscs {
 		c := *tscs[i].DeepCopy()
 		if c.LabelSelector == nil {
-			c.LabelSelector = &metav1.LabelSelector{
-				MatchExpressions: []metav1.LabelSelectorRequirement{
-					{
-						Key:      KubernetesInstanceLabelKey,
-						Operator: metav1.LabelSelectorOpIn,
-						Values:   []string{labels[KubernetesInstanceLabelKey]},
-					},
-					{
-						Key:      SiteLabelKey,
-						Operator: metav1.LabelSelectorOpIn,
-						Values:   []string{labels[SiteLabelKey]},
-					},
-				},
+			sel := &metav1.LabelSelector{}
+			for _, key := range []string{KubernetesInstanceLabelKey, SiteLabelKey} {
+				if slices.Contains(c.MatchLabelKeys, key) {
+					continue
+				}
+				sel.MatchExpressions = append(sel.MatchExpressions, metav1.LabelSelectorRequirement{
+					Key:      key,
+					Operator: metav1.LabelSelectorOpIn,
+					Values:   []string{labels[key]},
+				})
 			}
+			c.LabelSelector = sel
 		}
 		if isDeployment && len(c.MatchLabelKeys) == 0 && !selectorUsesKey(c.LabelSelector, PodTemplateHashLabelKey) {
 			c.MatchLabelKeys = []string{PodTemplateHashLabelKey}
