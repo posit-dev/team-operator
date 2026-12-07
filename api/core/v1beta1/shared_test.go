@@ -123,7 +123,7 @@ func TestComponentSpecTopologySpreadConstraints_FilledSelectorOmitsMatchLabelKey
 	r.Equal([]string{"posit.team/site"}, out[0].MatchLabelKeys)
 
 	both := []string{"app.kubernetes.io/instance", "posit.team/site"}
-	in[0].MatchLabelKeys = both
+	in[0].MatchLabelKeys = []string{"app.kubernetes.io/instance", "posit.team/site"}
 	for _, isDeployment := range []bool{false, true} {
 		out = v1beta1.ComponentSpecTopologySpreadConstraints(fiona(), in, isDeployment)
 		r.NotNil(out[0].LabelSelector)
