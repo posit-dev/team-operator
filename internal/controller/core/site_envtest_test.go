@@ -117,11 +117,15 @@ var _ = Describe("Site Controller (envtest)", func() {
 				}
 			}
 			// Clean up even if a rule stops rejecting, so a stray object can't break later tests.
-			expectRejected := func(obj client.Object, msg string) {
+			expectRejected := func(obj client.Object, msgs ...string) {
 				DeferCleanup(func() {
 					Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, obj))).To(Succeed())
 				})
-				Expect(k8sClient.Create(ctx, obj)).To(MatchError(ContainSubstring(msg)))
+				err := k8sClient.Create(ctx, obj)
+				Expect(err).To(HaveOccurred(), "%T %s", obj, obj.GetName())
+				for _, msg := range msgs {
+					Expect(err).To(MatchError(ContainSubstring(msg)), "%T %s", obj, obj.GetName())
+				}
 			}
 			minDomains := int32(2)
 			zeroMinDomains := int32(0)
@@ -154,9 +158,10 @@ var _ = Describe("Site Controller (envtest)", func() {
 			}, "maxSkew >= 1")
 
 			// Each field carries its own copy of the rules, so check every product and Site field rejects.
-			bad := []corev1.TopologySpreadConstraint{{
-				MaxSkew: 0, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.DoNotSchedule,
-			}}
+			bad := []corev1.TopologySpreadConstraint{
+				{MaxSkew: 0, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.DoNotSchedule},
+				{MaxSkew: 1, TopologyKey: "kubernetes.io/hostname", WhenUnsatisfiable: corev1.ScheduleAnyway, MinDomains: &minDomains},
+			}
 			meta := func(name string) metav1.ObjectMeta {
 				return metav1.ObjectMeta{Name: name, Namespace: "posit-team"}
 			}
@@ -170,7 +175,7 @@ var _ = Describe("Site Controller (envtest)", func() {
 				&corev1beta1.Site{ObjectMeta: meta("tsc-site-chr"), Spec: corev1beta1.SiteSpec{Chronicle: corev1beta1.InternalChronicleSpec{TopologySpreadConstraints: bad}}},
 				&corev1beta1.Site{ObjectMeta: meta("tsc-site-fd"), Spec: corev1beta1.SiteSpec{Flightdeck: corev1beta1.InternalFlightdeckSpec{TopologySpreadConstraints: bad}}},
 			} {
-				expectRejected(obj, "maxSkew >= 1")
+				expectRejected(obj, "maxSkew >= 1", "minDomains must be >= 1 and requires whenUnsatisfiable: DoNotSchedule")
 			}
 
 			valid := newConnect("tsc-valid", corev1.TopologySpreadConstraint{
