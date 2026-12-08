@@ -77,6 +77,9 @@ func TestAzureDatabricks(t *testing.T) {
 func initWorkbenchReconciler(t *testing.T, ctx context.Context, namespace, name string) (context.Context, *WorkbenchReconciler, ctrl.Request, client.Client) {
 	localEnv := localtest.LocalTestEnv{}
 	cli, cliScheme, log, err := localEnv.Start(loadSchemes)
+	t.Cleanup(func() {
+		require.NoError(t, localEnv.Stop())
+	})
 	require.NoError(t, err)
 	r := &WorkbenchReconciler{
 		Client: cli,
