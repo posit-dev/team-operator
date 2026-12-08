@@ -201,6 +201,7 @@ spec:
                   affects placement and does not provide high availability. If a constraint omits
                   labelSelector, the operator fills in a selector matching this component's pods. Chronicle
                   runs as a StatefulSet, so matchLabelKeys is not defaulted.
+                  To spread several components together, see docs/guides/topology-spread.md.
                 items:
                   description: TopologySpreadConstraint specifies how to spread matching
                     pods among the given topology.

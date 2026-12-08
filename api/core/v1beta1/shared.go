@@ -130,9 +130,10 @@ const podTemplateHashLabelKey = "pod-template-hash"
 //
 // When isDeployment is true, "pod-template-hash" is added to MatchLabelKeys so pods of old
 // ReplicaSets are not counted during a rollout. When the operator fills in the selector it is
-// always added; with a user-provided selector it is added only when MatchLabelKeys is empty and the selector
-// does not already constrain that key, because the API server rejects the overlap. Explicit
-// user-provided selectors are never modified, though the added key narrows what they count.
+// always added; with a user-provided selector it is added only when MatchLabelKeys is empty
+// and the selector does not already constrain that key, because the API server rejects the
+// overlap. Explicit user-provided selectors are never modified, though the added key narrows
+// what they count.
 func ComponentSpecTopologySpreadConstraints(
 	constraints []corev1.TopologySpreadConstraint,
 	p product.KubernetesLabelser,
