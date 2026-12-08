@@ -120,16 +120,19 @@ const podTemplateHashLabelKey = "pod-template-hash"
 //
 // A constraint with a nil LabelSelector gets componentSelector (the same instance and site
 // labels the pod anti-affinity uses), leaving out any key already in MatchLabelKeys since the
-// API server rejects a key in both. A nil LabelSelector matches zero pods (Kubernetes
+// API server rejects a key in both. The instance key is the exception: it always stays in the
+// selector and is removed from MatchLabelKeys instead, so clusters that drop matchLabelKeys
+// still count only this component's pods. A nil LabelSelector matches zero pods (Kubernetes
 // semantics: metav1.LabelSelectorAsSelector(nil) returns labels.Nothing()), silently turning
 // maxSkew/whenUnsatisfiable into a no-op, so this default exists to make the common case
 // (spread this component's own replicas) work without the caller re-deriving labels the
 // operator already owns.
 //
-// When isDeployment is true, an empty MatchLabelKeys defaults to ["pod-template-hash"] so
-// pods of old ReplicaSets are not counted during a rollout; this is skipped if the selector
-// already constrains that key, because the API server rejects the overlap. Explicit
-// user-provided selectors and matchLabelKeys are always kept as-is.
+// When isDeployment is true, "pod-template-hash" is added to MatchLabelKeys so pods of old
+// ReplicaSets are not counted during a rollout. With a filled-in selector it is always added;
+// with a user-provided selector it is added only when MatchLabelKeys is empty and the selector
+// does not already constrain that key, because the API server rejects the overlap. Explicit
+// user-provided selectors are never modified, though the added key narrows what they count.
 func ComponentSpecTopologySpreadConstraints(
 	constraints []corev1.TopologySpreadConstraint,
 	p product.KubernetesLabelser,
@@ -142,13 +145,23 @@ func ComponentSpecTopologySpreadConstraints(
 	for i := range constraints {
 		c := *constraints[i].DeepCopy()
 		if c.LabelSelector == nil {
+			// Clusters without MatchLabelKeysInPodTopologySpread drop matchLabelKeys, so the
+			// instance key stays in the selector instead (equivalent narrowing).
+			c.MatchLabelKeys = slices.DeleteFunc(c.MatchLabelKeys, func(k string) bool {
+				return k == KubernetesInstanceLabelKey
+			})
+			if len(c.MatchLabelKeys) == 0 {
+				c.MatchLabelKeys = nil
+			}
 			sel := componentSelector(p)
 			sel.MatchExpressions = slices.DeleteFunc(sel.MatchExpressions, func(r metav1.LabelSelectorRequirement) bool {
 				return slices.Contains(c.MatchLabelKeys, r.Key)
 			})
 			c.LabelSelector = sel
-		}
-		if isDeployment && len(c.MatchLabelKeys) == 0 && !selectorUsesKey(c.LabelSelector, podTemplateHashLabelKey) {
+			if isDeployment && !slices.Contains(c.MatchLabelKeys, podTemplateHashLabelKey) {
+				c.MatchLabelKeys = append(c.MatchLabelKeys, podTemplateHashLabelKey)
+			}
+		} else if isDeployment && len(c.MatchLabelKeys) == 0 && !selectorUsesKey(c.LabelSelector, podTemplateHashLabelKey) {
 			c.MatchLabelKeys = []string{podTemplateHashLabelKey}
 		}
 		out = append(out, c)

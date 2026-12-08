@@ -11,7 +11,7 @@ Set it on the product in the Site. The operator copies it to the product resourc
 | `spec.connect.topologySpreadConstraints` | Connect server Deployment |
 | `spec.workbench.topologySpreadConstraints` | Workbench **server** Deployment only (not sessions) |
 | `spec.packageManager.topologySpreadConstraints` | Package Manager Deployment |
-| `spec.chronicle.topologySpreadConstraints` | Chronicle StatefulSet |
+| `spec.chronicle.topologySpreadConstraints` | Chronicle StatefulSet (single replica, so this only steers placement) |
 | `spec.flightdeck.topologySpreadConstraints` | Flightdeck Deployment |
 
 If the field is unset or empty, nothing is rendered and existing installs are unchanged.
@@ -20,10 +20,30 @@ If the field is unset or empty, nothing is rendered and existing installs are un
 
 For each constraint, the operator adds two things when you leave them out:
 
-- **`labelSelector`**: matches the pods of that one component, using its `app.kubernetes.io/instance` and `posit.team/site` labels (the same selector the pod anti-affinity uses). Without a selector, Kubernetes would count no pods and the constraint would do nothing. A label you list in your own `matchLabelKeys` is left out of this selector, because the API server rejects a key that appears in both. If you list both labels, the selector is empty (it matches every pod in the namespace) and relies on `matchLabelKeys` to narrow it, which needs Kubernetes 1.27 or later (where `MatchLabelKeysInPodTopologySpread` is on by default).
-- **`matchLabelKeys`**: set to `["pod-template-hash"]` for Deployments, so pods from old ReplicaSets are not counted while a rollout is in progress. This is not set for Chronicle (a StatefulSet, which has no `pod-template-hash` label), and it is skipped if your own `labelSelector` already uses `pod-template-hash` (the API server rejects that overlap).
+- **`labelSelector`**: matches the pods of that one component, using its `app.kubernetes.io/instance` and `posit.team/site` labels (the same selector the pod anti-affinity uses). Without a selector, Kubernetes would count no pods and the constraint would do nothing. A label you list in your own `matchLabelKeys` is left out of this selector, because the API server rejects a key that appears in both. If you list `app.kubernetes.io/instance`, the operator keeps it in the selector and removes it from `matchLabelKeys`, so the constraint still counts only that component's pods on clusters that drop `matchLabelKeys`. Deployments also get the `pod-template-hash` key described below, added to any keys you listed.
+- **`matchLabelKeys`**: `pod-template-hash` is added for Deployments, so pods from old ReplicaSets are not counted while a rollout is in progress. This is not set for Chronicle (a StatefulSet, which has no `pod-template-hash` label), and it is skipped if your own `labelSelector` already uses `pod-template-hash` (the API server rejects that overlap). `matchLabelKeys` needs Kubernetes 1.27 or later (where `MatchLabelKeysInPodTopologySpread` is on by default); on older clusters the API server silently drops it, so pods from old ReplicaSets are counted during a rollout, and with `whenUnsatisfiable: DoNotSchedule` and `maxSkew: 1` the rollout can get stuck.
 
-If you set `labelSelector` or `matchLabelKeys` yourself, the operator keeps your values as they are.
+If you set `labelSelector` yourself, the operator keeps your `labelSelector` and `matchLabelKeys` as they are, and adds `pod-template-hash` for Deployments only when `matchLabelKeys` is empty. An explicit empty selector (`labelSelector: {}`) is kept too. On Chronicle (a StatefulSet) it matches every pod in the namespace. On a Deployment with no `matchLabelKeys`, the added `pod-template-hash` narrows it to the pods of this component's current ReplicaSet. To keep `pod-template-hash` out of `matchLabelKeys` on a Deployment, set your own `labelSelector` and also list at least one key in `matchLabelKeys`, or use `pod-template-hash` in your selector.
+
+### Example: spread several components together
+
+The added `pod-template-hash` makes each Deployment count only its own pods, so a selector that spans components would still spread each component on its own. To count Connect and Workbench server pods together, list a key in `matchLabelKeys` that is not in your selector, so the operator leaves `matchLabelKeys` alone:
+
+```yaml
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchExpressions:
+        - key: app.kubernetes.io/instance
+          operator: In
+          values: [main-connect, main-workbench]
+    matchLabelKeys:
+      - posit.team/site
+```
+
+Set the same constraint on both `spec.connect` and `spec.workbench`. Pods from old ReplicaSets are counted during a rollout in this setup, which is why the example uses `ScheduleAnyway`.
 
 ## Example: spread across architectures
 

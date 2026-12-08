@@ -48,19 +48,19 @@ func TestComponentSpecPodAntiAffinity(t *testing.T) {
 	r.Contains(melsKeys, v1beta1.SiteLabelKey)
 }
 
-func fiona() *fakeKubernetesLabeler { return &fakeKubernetesLabeler{} }
+func fakeLabeler() *fakeKubernetesLabeler { return &fakeKubernetesLabeler{} }
 
 func TestComponentSpecTopologySpreadConstraints_EmptyIsNil(t *testing.T) {
 	r := require.New(t)
-	r.Nil(v1beta1.ComponentSpecTopologySpreadConstraints(nil, fiona(), true))
-	r.Nil(v1beta1.ComponentSpecTopologySpreadConstraints([]corev1.TopologySpreadConstraint{}, fiona(), true))
+	r.Nil(v1beta1.ComponentSpecTopologySpreadConstraints(nil, fakeLabeler(), true))
+	r.Nil(v1beta1.ComponentSpecTopologySpreadConstraints([]corev1.TopologySpreadConstraint{}, fakeLabeler(), true))
 }
 
 func TestComponentSpecTopologySpreadConstraints_FillsNilSelector(t *testing.T) {
 	r := require.New(t)
 	in := []corev1.TopologySpreadConstraint{{MaxSkew: 1, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.DoNotSchedule}}
 
-	out := v1beta1.ComponentSpecTopologySpreadConstraints(in, fiona(), true)
+	out := v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), true)
 
 	r.Len(out, 1)
 	r.Equal(int32(1), out[0].MaxSkew)
@@ -79,7 +79,7 @@ func TestComponentSpecTopologySpreadConstraints_KeepsUserSelectorAndKeys(t *test
 		LabelSelector: sel, MatchLabelKeys: []string{"custom-key"},
 	}}
 
-	out := v1beta1.ComponentSpecTopologySpreadConstraints(in, fiona(), true)
+	out := v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), true)
 
 	r.Equal(map[string]string{"mine": "yes"}, out[0].LabelSelector.MatchLabels)
 	r.Empty(out[0].LabelSelector.MatchExpressions)
@@ -90,8 +90,8 @@ func TestComponentSpecTopologySpreadConstraints_MatchLabelKeysOnlyForDeployments
 	r := require.New(t)
 	in := []corev1.TopologySpreadConstraint{{MaxSkew: 1, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.DoNotSchedule}}
 
-	r.Equal([]string{"pod-template-hash"}, v1beta1.ComponentSpecTopologySpreadConstraints(in, fiona(), true)[0].MatchLabelKeys)
-	r.Nil(v1beta1.ComponentSpecTopologySpreadConstraints(in, fiona(), false)[0].MatchLabelKeys)
+	r.Equal([]string{"pod-template-hash"}, v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), true)[0].MatchLabelKeys)
+	r.Nil(v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), false)[0].MatchLabelKeys)
 }
 
 func TestComponentSpecTopologySpreadConstraints_SkipsHashWhenSelectorUsesIt(t *testing.T) {
@@ -105,8 +105,8 @@ func TestComponentSpecTopologySpreadConstraints_SkipsHashWhenSelectorUsesIt(t *t
 		}},
 	}}
 
-	r.Nil(v1beta1.ComponentSpecTopologySpreadConstraints(byLabels, fiona(), true)[0].MatchLabelKeys)
-	r.Nil(v1beta1.ComponentSpecTopologySpreadConstraints(byExpr, fiona(), true)[0].MatchLabelKeys)
+	r.Nil(v1beta1.ComponentSpecTopologySpreadConstraints(byLabels, fakeLabeler(), true)[0].MatchLabelKeys)
+	r.Nil(v1beta1.ComponentSpecTopologySpreadConstraints(byExpr, fakeLabeler(), true)[0].MatchLabelKeys)
 }
 
 func TestComponentSpecTopologySpreadConstraints_FilledSelectorOmitsMatchLabelKeys(t *testing.T) {
@@ -115,28 +115,80 @@ func TestComponentSpecTopologySpreadConstraints_FilledSelectorOmitsMatchLabelKey
 		TopologyKey: "kubernetes.io/arch", MatchLabelKeys: []string{"posit.team/site"},
 	}}
 
-	out := v1beta1.ComponentSpecTopologySpreadConstraints(in, fiona(), true)
+	out := v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), true)
 
 	r.Equal([]metav1.LabelSelectorRequirement{
 		{Key: "app.kubernetes.io/instance", Operator: metav1.LabelSelectorOpIn, Values: []string{"fiona"}},
 	}, out[0].LabelSelector.MatchExpressions)
-	r.Equal([]string{"posit.team/site"}, out[0].MatchLabelKeys)
+	r.Equal([]string{"posit.team/site", "pod-template-hash"}, out[0].MatchLabelKeys)
 
-	both := []string{"app.kubernetes.io/instance", "posit.team/site"}
+	// Listing both keys must not yield an empty (match-everything) selector: the instance key
+	// moves from matchLabelKeys into the selector.
 	in[0].MatchLabelKeys = []string{"app.kubernetes.io/instance", "posit.team/site"}
 	for _, isDeployment := range []bool{false, true} {
-		out = v1beta1.ComponentSpecTopologySpreadConstraints(in, fiona(), isDeployment)
-		r.NotNil(out[0].LabelSelector)
-		r.Empty(out[0].LabelSelector.MatchExpressions)
-		r.Equal(both, out[0].MatchLabelKeys)
+		out = v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), isDeployment)
+		r.Equal([]metav1.LabelSelectorRequirement{
+			{Key: "app.kubernetes.io/instance", Operator: metav1.LabelSelectorOpIn, Values: []string{"fiona"}},
+		}, out[0].LabelSelector.MatchExpressions)
+		want := []string{"posit.team/site"}
+		if isDeployment {
+			want = append(want, "pod-template-hash")
+		}
+		r.Equal(want, out[0].MatchLabelKeys)
 	}
+	r.Equal([]string{"app.kubernetes.io/instance", "posit.team/site"}, in[0].MatchLabelKeys)
+}
+
+func TestComponentSpecTopologySpreadConstraints_InstanceOnlyMatchLabelKey(t *testing.T) {
+	r := require.New(t)
+	// Listing only the instance key keeps the full selector and drops the key from matchLabelKeys,
+	// so Deployments get only the pod-template-hash default.
+	in := []corev1.TopologySpreadConstraint{{
+		TopologyKey: "kubernetes.io/arch", MatchLabelKeys: []string{"app.kubernetes.io/instance"},
+	}}
+	full := []metav1.LabelSelectorRequirement{
+		{Key: "app.kubernetes.io/instance", Operator: metav1.LabelSelectorOpIn, Values: []string{"fiona"}},
+		{Key: "posit.team/site", Operator: metav1.LabelSelectorOpIn, Values: []string{"tfs"}},
+	}
+	out := v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), false)
+	r.Equal(full, out[0].LabelSelector.MatchExpressions)
+	r.Nil(out[0].MatchLabelKeys)
+	out = v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), true)
+	r.Equal(full, out[0].LabelSelector.MatchExpressions)
+	r.Equal([]string{"pod-template-hash"}, out[0].MatchLabelKeys)
+	r.Equal([]string{"app.kubernetes.io/instance"}, in[0].MatchLabelKeys)
+}
+
+func TestComponentSpecTopologySpreadConstraints_KeepsEmptyUserSelector(t *testing.T) {
+	r := require.New(t)
+	in := []corev1.TopologySpreadConstraint{{TopologyKey: "kubernetes.io/arch", LabelSelector: &metav1.LabelSelector{}}}
+
+	out := v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), true)
+
+	r.Equal(&metav1.LabelSelector{}, out[0].LabelSelector)
+	r.Equal([]string{"pod-template-hash"}, out[0].MatchLabelKeys)
+}
+
+func TestComponentSpecTopologySpreadConstraints_UserListedPodTemplateHashNotDuplicated(t *testing.T) {
+	r := require.New(t)
+	in := []corev1.TopologySpreadConstraint{{
+		TopologyKey: "kubernetes.io/arch", MatchLabelKeys: []string{"pod-template-hash"},
+	}}
+
+	out := v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), true)
+
+	r.Equal([]string{"pod-template-hash"}, out[0].MatchLabelKeys)
+	r.Equal([]metav1.LabelSelectorRequirement{
+		{Key: "app.kubernetes.io/instance", Operator: metav1.LabelSelectorOpIn, Values: []string{"fiona"}},
+		{Key: "posit.team/site", Operator: metav1.LabelSelectorOpIn, Values: []string{"tfs"}},
+	}, out[0].LabelSelector.MatchExpressions)
 }
 
 func TestComponentSpecTopologySpreadConstraints_DoesNotMutateInput(t *testing.T) {
 	r := require.New(t)
 	in := []corev1.TopologySpreadConstraint{{MaxSkew: 1, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.DoNotSchedule}}
 
-	out := v1beta1.ComponentSpecTopologySpreadConstraints(in, fiona(), true)
+	out := v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), true)
 	out[0].MatchLabelKeys[0] = "changed"
 	out[0].LabelSelector.MatchExpressions[0].Values[0] = "changed"
 
