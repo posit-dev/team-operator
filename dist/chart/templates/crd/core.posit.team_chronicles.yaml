@@ -217,10 +217,11 @@ spec:
                 type: boolean
               topologySpreadConstraints:
                 description: |-
-                  TopologySpreadConstraints controls how Chronicle server pods are spread across topology domains
-                  (for example architectures or zones). If a constraint omits labelSelector, the operator
-                  fills in a selector matching this component's pods. Chronicle runs as a
-                  StatefulSet, so matchLabelKeys is not defaulted.
+                  TopologySpreadConstraints steers where the Chronicle server pod is placed across topology
+                  domains (for example architectures or zones). Chronicle runs a single replica, so this only
+                  affects placement and does not provide high availability. If a constraint omits
+                  labelSelector, the operator fills in a selector matching this component's pods. Chronicle
+                  runs as a StatefulSet, so matchLabelKeys is not defaulted.
                 items:
                   description: TopologySpreadConstraint specifies how to spread matching
                     pods among the given topology.
