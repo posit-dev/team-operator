@@ -33,6 +33,8 @@ type ChronicleSpec struct {
 	// labelSelector, the operator fills in a selector matching this component's pods. Chronicle
 	// runs as a StatefulSet, so matchLabelKeys is not defaulted.
 	// +optional
+	// +kubebuilder:validation:XValidation:rule="self.all(c, c.maxSkew >= 1 && c.topologyKey != '')",message="each constraint needs maxSkew >= 1 and a non-empty topologyKey"
+	// +kubebuilder:validation:XValidation:rule="self.all(c, !has(c.minDomains) || (c.minDomains >= 1 && c.whenUnsatisfiable == 'DoNotSchedule'))",message="minDomains must be >= 1 and requires whenUnsatisfiable: DoNotSchedule"
 	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
 
 	// Resources sets the chronicle-server container's resource requests/limits.

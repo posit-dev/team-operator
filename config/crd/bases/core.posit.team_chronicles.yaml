@@ -373,6 +373,13 @@ spec:
                   - whenUnsatisfiable
                   type: object
                 type: array
+                x-kubernetes-validations:
+                - message: each constraint needs maxSkew >= 1 and a non-empty topologyKey
+                  rule: self.all(c, c.maxSkew >= 1 && c.topologyKey != '')
+                - message: 'minDomains must be >= 1 and requires whenUnsatisfiable:
+                    DoNotSchedule'
+                  rule: self.all(c, !has(c.minDomains) || (c.minDomains >= 1 && c.whenUnsatisfiable
+                    == 'DoNotSchedule'))
               workloadCompoundName:
                 description: WorkloadCompoundName is the name for the workload
                 type: string

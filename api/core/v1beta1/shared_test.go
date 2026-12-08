@@ -86,12 +86,43 @@ func TestComponentSpecTopologySpreadConstraints_KeepsUserSelectorAndKeys(t *test
 	r.Equal([]string{"custom-key"}, out[0].MatchLabelKeys)
 }
 
+// Mirrors the "spread several components together" recipe in docs/guides/topology-spread.md.
+func TestComponentSpecTopologySpreadConstraints_MultiComponentRecipe(t *testing.T) {
+	r := require.New(t)
+	in := []corev1.TopologySpreadConstraint{{
+		MaxSkew: 1, TopologyKey: "topology.kubernetes.io/zone", WhenUnsatisfiable: corev1.ScheduleAnyway,
+		LabelSelector: &metav1.LabelSelector{MatchExpressions: []metav1.LabelSelectorRequirement{{
+			Key: "app.kubernetes.io/instance", Operator: metav1.LabelSelectorOpIn, Values: []string{"main-connect", "main-workbench"},
+		}}},
+		MatchLabelKeys: []string{"posit.team/site"},
+	}}
+
+	out := v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), true)
+
+	r.Equal(in, out)
+}
+
 func TestComponentSpecTopologySpreadConstraints_MatchLabelKeysOnlyForDeployments(t *testing.T) {
 	r := require.New(t)
 	in := []corev1.TopologySpreadConstraint{{MaxSkew: 1, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.DoNotSchedule}}
 
 	r.Equal([]string{"pod-template-hash"}, v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), true)[0].MatchLabelKeys)
 	r.Nil(v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), false)[0].MatchLabelKeys)
+
+	// A nil selector with a user-listed non-component key keeps the full selector; Deployments
+	// get pod-template-hash appended.
+	in[0].MatchLabelKeys = []string{"custom-key"}
+	full := []metav1.LabelSelectorRequirement{
+		{Key: "app.kubernetes.io/instance", Operator: metav1.LabelSelectorOpIn, Values: []string{"fiona"}},
+		{Key: "posit.team/site", Operator: metav1.LabelSelectorOpIn, Values: []string{"tfs"}},
+	}
+	out := v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), true)
+	r.Equal([]string{"custom-key", "pod-template-hash"}, out[0].MatchLabelKeys)
+	r.Equal(full, out[0].LabelSelector.MatchExpressions)
+	out = v1beta1.ComponentSpecTopologySpreadConstraints(in, fakeLabeler(), false)
+	r.Equal([]string{"custom-key"}, out[0].MatchLabelKeys)
+	r.Equal(full, out[0].LabelSelector.MatchExpressions)
+	r.Equal([]string{"custom-key"}, in[0].MatchLabelKeys)
 }
 
 func TestComponentSpecTopologySpreadConstraints_SkipsHashWhenSelectorUsesIt(t *testing.T) {

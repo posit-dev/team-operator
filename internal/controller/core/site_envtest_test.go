@@ -105,6 +105,62 @@ var _ = Describe("Site Controller (envtest)", func() {
 			Expect(createdConnect.Name).To(Equal(connectName))
 			Expect(createdConnect.Spec.Replicas).To(Equal(1))
 		})
+
+		It("Should validate topologySpreadConstraints at admission", func() {
+			newConnect := func(name string, c corev1.TopologySpreadConstraint) *corev1beta1.Connect {
+				return &corev1beta1.Connect{
+					ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "posit-team"},
+					Spec: corev1beta1.ConnectSpec{
+						Replicas:                  1,
+						TopologySpreadConstraints: []corev1.TopologySpreadConstraint{c},
+					},
+				}
+			}
+			// Clean up even if a rule stops rejecting, so a stray object can't break later tests.
+			expectRejected := func(obj client.Object, msg string) {
+				DeferCleanup(func() {
+					Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, obj))).To(Succeed())
+				})
+				Expect(k8sClient.Create(ctx, obj)).To(MatchError(ContainSubstring(msg)))
+			}
+			minDomains := int32(2)
+			zeroMinDomains := int32(0)
+
+			expectRejected(newConnect("tsc-min-domains", corev1.TopologySpreadConstraint{
+				MaxSkew: 1, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.ScheduleAnyway, MinDomains: &minDomains,
+			}), "minDomains must be >= 1 and requires whenUnsatisfiable: DoNotSchedule")
+
+			expectRejected(newConnect("tsc-min-domains-zero", corev1.TopologySpreadConstraint{
+				MaxSkew: 1, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.DoNotSchedule, MinDomains: &zeroMinDomains,
+			}), "minDomains must be >= 1")
+
+			expectRejected(newConnect("tsc-max-skew", corev1.TopologySpreadConstraint{
+				MaxSkew: 0, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.DoNotSchedule,
+			}), "maxSkew >= 1")
+
+			expectRejected(newConnect("tsc-topology-key", corev1.TopologySpreadConstraint{
+				MaxSkew: 1, WhenUnsatisfiable: corev1.DoNotSchedule,
+			}), "non-empty topologyKey")
+
+			expectRejected(&corev1beta1.Site{
+				ObjectMeta: metav1.ObjectMeta{Name: "tsc-site-max-skew", Namespace: "posit-team"},
+				Spec: corev1beta1.SiteSpec{
+					Connect: corev1beta1.InternalConnectSpec{
+						TopologySpreadConstraints: []corev1.TopologySpreadConstraint{{
+							MaxSkew: 0, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.DoNotSchedule,
+						}},
+					},
+				},
+			}, "maxSkew >= 1")
+
+			valid := newConnect("tsc-valid", corev1.TopologySpreadConstraint{
+				MaxSkew: 1, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.DoNotSchedule, MinDomains: &minDomains,
+			})
+			Expect(k8sClient.Create(ctx, valid)).To(Succeed())
+			DeferCleanup(func() {
+				Expect(k8sClient.Delete(ctx, valid)).To(Succeed())
+			})
+		})
 	})
 
 	Context("When testing Workbench CRD", func() {

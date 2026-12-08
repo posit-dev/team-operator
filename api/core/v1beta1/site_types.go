@@ -173,7 +173,10 @@ type InternalFlightdeckSpec struct {
 	// (for example architectures or zones). If a constraint omits labelSelector, the operator
 	// fills in a selector matching this component's pods. For Deployments, matchLabelKeys defaults
 	// to ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+	// To spread several components together, see docs/guides/topology-spread.md.
 	// +optional
+	// +kubebuilder:validation:XValidation:rule="self.all(c, c.maxSkew >= 1 && c.topologyKey != '')",message="each constraint needs maxSkew >= 1 and a non-empty topologyKey"
+	// +kubebuilder:validation:XValidation:rule="self.all(c, !has(c.minDomains) || (c.minDomains >= 1 && c.whenUnsatisfiable == 'DoNotSchedule'))",message="minDomains must be >= 1 and requires whenUnsatisfiable: DoNotSchedule"
 	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
 
 	// FeatureEnabler controls which features are enabled in Flightdeck
@@ -224,8 +227,11 @@ type InternalPackageManagerSpec struct {
 	// (for example architectures or zones). If a constraint omits labelSelector, the operator
 	// fills in a selector matching this component's pods. For Deployments, matchLabelKeys defaults
 	// to ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+	// To spread several components together, see docs/guides/topology-spread.md.
 	// Composes with the operator's built-in hostname-keyed soft anti-affinity.
 	// +optional
+	// +kubebuilder:validation:XValidation:rule="self.all(c, c.maxSkew >= 1 && c.topologyKey != '')",message="each constraint needs maxSkew >= 1 and a non-empty topologyKey"
+	// +kubebuilder:validation:XValidation:rule="self.all(c, !has(c.minDomains) || (c.minDomains >= 1 && c.whenUnsatisfiable == 'DoNotSchedule'))",message="minDomains must be >= 1 and requires whenUnsatisfiable: DoNotSchedule"
 	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
 
 	// Resources sets the server container's resource requests/limits.
@@ -315,8 +321,11 @@ type InternalConnectSpec struct {
 	// (for example architectures or zones). If a constraint omits labelSelector, the operator
 	// fills in a selector matching this component's pods. For Deployments, matchLabelKeys defaults
 	// to ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+	// To spread several components together, see docs/guides/topology-spread.md.
 	// Composes with the operator's built-in hostname-keyed soft anti-affinity.
 	// +optional
+	// +kubebuilder:validation:XValidation:rule="self.all(c, c.maxSkew >= 1 && c.topologyKey != '')",message="each constraint needs maxSkew >= 1 and a non-empty topologyKey"
+	// +kubebuilder:validation:XValidation:rule="self.all(c, !has(c.minDomains) || (c.minDomains >= 1 && c.whenUnsatisfiable == 'DoNotSchedule'))",message="minDomains must be >= 1 and requires whenUnsatisfiable: DoNotSchedule"
 	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
 
 	// Resources sets the server container's resource requests/limits.
@@ -465,8 +474,11 @@ type InternalWorkbenchSpec struct {
 	// domains (server pods only, not sessions). If a constraint omits labelSelector, the operator
 	// fills in a selector matching the Workbench server pods. matchLabelKeys defaults to
 	// ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+	// To spread several components together, see docs/guides/topology-spread.md.
 	// Composes with the operator's built-in hostname-keyed soft anti-affinity.
 	// +optional
+	// +kubebuilder:validation:XValidation:rule="self.all(c, c.maxSkew >= 1 && c.topologyKey != '')",message="each constraint needs maxSkew >= 1 and a non-empty topologyKey"
+	// +kubebuilder:validation:XValidation:rule="self.all(c, !has(c.minDomains) || (c.minDomains >= 1 && c.whenUnsatisfiable == 'DoNotSchedule'))",message="minDomains must be >= 1 and requires whenUnsatisfiable: DoNotSchedule"
 	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
 
 	// Resources sets the server container's resource requests/limits.
@@ -737,6 +749,8 @@ type InternalChronicleSpec struct {
 	// labelSelector, the operator fills in a selector matching this component's pods. Chronicle
 	// runs as a StatefulSet, so matchLabelKeys is not defaulted.
 	// +optional
+	// +kubebuilder:validation:XValidation:rule="self.all(c, c.maxSkew >= 1 && c.topologyKey != '')",message="each constraint needs maxSkew >= 1 and a non-empty topologyKey"
+	// +kubebuilder:validation:XValidation:rule="self.all(c, !has(c.minDomains) || (c.minDomains >= 1 && c.whenUnsatisfiable == 'DoNotSchedule'))",message="minDomains must be >= 1 and requires whenUnsatisfiable: DoNotSchedule"
 	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
 
 	// Resources sets the chronicle-server container's resource requests/limits.

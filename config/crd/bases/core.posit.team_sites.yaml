@@ -325,6 +325,14 @@ spec:
                       - whenUnsatisfiable
                       type: object
                     type: array
+                    x-kubernetes-validations:
+                    - message: each constraint needs maxSkew >= 1 and a non-empty
+                        topologyKey
+                      rule: self.all(c, c.maxSkew >= 1 && c.topologyKey != '')
+                    - message: 'minDomains must be >= 1 and requires whenUnsatisfiable:
+                        DoNotSchedule'
+                      rule: self.all(c, !has(c.minDomains) || (c.minDomains >= 1 &&
+                        c.whenUnsatisfiable == 'DoNotSchedule'))
                 type: object
               clusterDate:
                 description: ClusterDate is the date id (YYYYmmdd) for the cluster.
@@ -957,6 +965,7 @@ spec:
                       (for example architectures or zones). If a constraint omits labelSelector, the operator
                       fills in a selector matching this component's pods. For Deployments, matchLabelKeys defaults
                       to ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+                      To spread several components together, see docs/guides/topology-spread.md.
                       Composes with the operator's built-in hostname-keyed soft anti-affinity.
                     items:
                       description: TopologySpreadConstraint specifies how to spread
@@ -1130,6 +1139,14 @@ spec:
                       - whenUnsatisfiable
                       type: object
                     type: array
+                    x-kubernetes-validations:
+                    - message: each constraint needs maxSkew >= 1 and a non-empty
+                        topologyKey
+                      rule: self.all(c, c.maxSkew >= 1 && c.topologyKey != '')
+                    - message: 'minDomains must be >= 1 and requires whenUnsatisfiable:
+                        DoNotSchedule'
+                      rule: self.all(c, !has(c.minDomains) || (c.minDomains >= 1 &&
+                        c.whenUnsatisfiable == 'DoNotSchedule'))
                   volume:
                     description: VolumeSpec is a specification for a PersistentVolumeClaim
                       to be created (and/or mounted)
@@ -1256,6 +1273,7 @@ spec:
                       (for example architectures or zones). If a constraint omits labelSelector, the operator
                       fills in a selector matching this component's pods. For Deployments, matchLabelKeys defaults
                       to ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+                      To spread several components together, see docs/guides/topology-spread.md.
                     items:
                       description: TopologySpreadConstraint specifies how to spread
                         matching pods among the given topology.
@@ -1428,6 +1446,14 @@ spec:
                       - whenUnsatisfiable
                       type: object
                     type: array
+                    x-kubernetes-validations:
+                    - message: each constraint needs maxSkew >= 1 and a non-empty
+                        topologyKey
+                      rule: self.all(c, c.maxSkew >= 1 && c.topologyKey != '')
+                    - message: 'minDomains must be >= 1 and requires whenUnsatisfiable:
+                        DoNotSchedule'
+                      rule: self.all(c, !has(c.minDomains) || (c.minDomains >= 1 &&
+                        c.whenUnsatisfiable == 'DoNotSchedule'))
                 type: object
               imagePullSecrets:
                 description: |-
@@ -1938,6 +1964,7 @@ spec:
                       (for example architectures or zones). If a constraint omits labelSelector, the operator
                       fills in a selector matching this component's pods. For Deployments, matchLabelKeys defaults
                       to ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+                      To spread several components together, see docs/guides/topology-spread.md.
                       Composes with the operator's built-in hostname-keyed soft anti-affinity.
                     items:
                       description: TopologySpreadConstraint specifies how to spread
@@ -2111,6 +2138,14 @@ spec:
                       - whenUnsatisfiable
                       type: object
                     type: array
+                    x-kubernetes-validations:
+                    - message: each constraint needs maxSkew >= 1 and a non-empty
+                        topologyKey
+                      rule: self.all(c, c.maxSkew >= 1 && c.topologyKey != '')
+                    - message: 'minDomains must be >= 1 and requires whenUnsatisfiable:
+                        DoNotSchedule'
+                      rule: self.all(c, !has(c.minDomains) || (c.minDomains >= 1 &&
+                        c.whenUnsatisfiable == 'DoNotSchedule'))
                   volume:
                     description: VolumeSpec is a specification for a PersistentVolumeClaim
                       to be created (and/or mounted)
@@ -3297,6 +3332,7 @@ spec:
                       domains (server pods only, not sessions). If a constraint omits labelSelector, the operator
                       fills in a selector matching the Workbench server pods. matchLabelKeys defaults to
                       ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+                      To spread several components together, see docs/guides/topology-spread.md.
                       Composes with the operator's built-in hostname-keyed soft anti-affinity.
                     items:
                       description: TopologySpreadConstraint specifies how to spread
@@ -3470,6 +3506,14 @@ spec:
                       - whenUnsatisfiable
                       type: object
                     type: array
+                    x-kubernetes-validations:
+                    - message: each constraint needs maxSkew >= 1 and a non-empty
+                        topologyKey
+                      rule: self.all(c, c.maxSkew >= 1 && c.topologyKey != '')
+                    - message: 'minDomains must be >= 1 and requires whenUnsatisfiable:
+                        DoNotSchedule'
+                      rule: self.all(c, !has(c.minDomains) || (c.minDomains >= 1 &&
+                        c.whenUnsatisfiable == 'DoNotSchedule'))
                   volume:
                     description: VolumeSpec is a specification for a PersistentVolumeClaim
                       to be created (and/or mounted)

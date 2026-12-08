@@ -7999,6 +7999,7 @@ spec:
                   domains (server pods only, not sessions). If a constraint omits labelSelector, the operator
                   fills in a selector matching the Workbench server pods. matchLabelKeys defaults to
                   ["pod-template-hash"] when empty so old ReplicaSet pods are ignored during rollouts.
+                  To spread several components together, see docs/guides/topology-spread.md.
                   Composes with the operator's built-in hostname-keyed soft anti-affinity.
                 items:
                   description: TopologySpreadConstraint specifies how to spread matching
@@ -8172,6 +8173,13 @@ spec:
                   - whenUnsatisfiable
                   type: object
                 type: array
+                x-kubernetes-validations:
+                - message: each constraint needs maxSkew >= 1 and a non-empty topologyKey
+                  rule: self.all(c, c.maxSkew >= 1 && c.topologyKey != '')
+                - message: 'minDomains must be >= 1 and requires whenUnsatisfiable:
+                    DoNotSchedule'
+                  rule: self.all(c, !has(c.minDomains) || (c.minDomains >= 1 && c.whenUnsatisfiable
+                    == 'DoNotSchedule'))
               url:
                 type: string
               volume:
