@@ -153,6 +153,26 @@ var _ = Describe("Site Controller (envtest)", func() {
 				},
 			}, "maxSkew >= 1")
 
+			// Each field carries its own copy of the rules, so check every product and Site field rejects.
+			bad := []corev1.TopologySpreadConstraint{{
+				MaxSkew: 0, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.DoNotSchedule,
+			}}
+			meta := func(name string) metav1.ObjectMeta {
+				return metav1.ObjectMeta{Name: name, Namespace: "posit-team"}
+			}
+			for _, obj := range []client.Object{
+				&corev1beta1.Workbench{ObjectMeta: meta("tsc-wb"), Spec: corev1beta1.WorkbenchSpec{TopologySpreadConstraints: bad}},
+				&corev1beta1.PackageManager{ObjectMeta: meta("tsc-pm"), Spec: corev1beta1.PackageManagerSpec{TopologySpreadConstraints: bad}},
+				&corev1beta1.Chronicle{ObjectMeta: meta("tsc-chr"), Spec: corev1beta1.ChronicleSpec{TopologySpreadConstraints: bad}},
+				&corev1beta1.Flightdeck{ObjectMeta: meta("tsc-fd"), Spec: corev1beta1.FlightdeckSpec{TopologySpreadConstraints: bad}},
+				&corev1beta1.Site{ObjectMeta: meta("tsc-site-wb"), Spec: corev1beta1.SiteSpec{Workbench: corev1beta1.InternalWorkbenchSpec{TopologySpreadConstraints: bad}}},
+				&corev1beta1.Site{ObjectMeta: meta("tsc-site-pm"), Spec: corev1beta1.SiteSpec{PackageManager: corev1beta1.InternalPackageManagerSpec{TopologySpreadConstraints: bad}}},
+				&corev1beta1.Site{ObjectMeta: meta("tsc-site-chr"), Spec: corev1beta1.SiteSpec{Chronicle: corev1beta1.InternalChronicleSpec{TopologySpreadConstraints: bad}}},
+				&corev1beta1.Site{ObjectMeta: meta("tsc-site-fd"), Spec: corev1beta1.SiteSpec{Flightdeck: corev1beta1.InternalFlightdeckSpec{TopologySpreadConstraints: bad}}},
+			} {
+				expectRejected(obj, "maxSkew >= 1")
+			}
+
 			valid := newConnect("tsc-valid", corev1.TopologySpreadConstraint{
 				MaxSkew: 1, TopologyKey: "kubernetes.io/arch", WhenUnsatisfiable: corev1.DoNotSchedule, MinDomains: &minDomains,
 			})

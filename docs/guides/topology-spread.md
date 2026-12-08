@@ -16,7 +16,7 @@ Set it on the product in the Site. The operator copies it to the product resourc
 
 If the field is unset or empty, nothing is rendered and existing installs are unchanged.
 
-When you apply the Site, the API server rejects a constraint with `maxSkew` below 1, an empty `topologyKey`, `minDomains` below 1, or `minDomains` without `whenUnsatisfiable: DoNotSchedule`. Kubernetes checks other fields only when the operator updates the Deployment or StatefulSet. Those errors appear in the operator logs and the product's status.
+When you apply the Site, the API server rejects a constraint with `maxSkew` below 1, an empty `topologyKey`, `minDomains` below 1, or `minDomains` without `whenUnsatisfiable: DoNotSchedule`. Kubernetes checks other fields only when the operator updates the Deployment or StatefulSet. Those errors appear in the operator logs and in the product's `Ready` condition, which turns `False` with reason `ReconcileError` and the error message.
 
 ## What the operator fills in
 
