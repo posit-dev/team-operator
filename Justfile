@@ -186,11 +186,11 @@ echo-image:
     echo {{ DEV_IMAGE_NAME }}:{{ DEV_VERSION }}
   fi
 
-# Run go tests without envtest
+# Run go tests with envtest (same as CI)
 test:
-  go test -v ./... -coverprofile coverage.out
+  make go-test
 
-# Run tests with envtest via the Makefile target
+# Regenerate code, then run fmt, vet and tests via the Makefile target
 mtest:
   make test
 
