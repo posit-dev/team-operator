@@ -26,6 +26,9 @@ import (
 func initConnectReconciler(t *testing.T, ctx context.Context, namespace, name string) (context.Context, *ConnectReconciler, ctrl.Request, client.Client) {
 	localEnv := localtest.LocalTestEnv{}
 	cli, cliScheme, log, err := localEnv.Start(loadSchemes)
+	t.Cleanup(func() {
+		require.NoError(t, localEnv.Stop())
+	})
 	require.NoError(t, err)
 	r := &ConnectReconciler{
 		Client: cli,

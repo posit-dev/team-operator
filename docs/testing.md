@@ -242,7 +242,7 @@ make kind-delete kind-create
 
 ### Tests hang or timeout
 
-For envtest, ensure no other test environment is running.
+For envtest, ensure no other test environment is running. Leftover control planes from earlier runs show up in `pgrep -fl 'bin/k8s/'`.
 
 For kind, check cluster health:
 
@@ -273,5 +273,6 @@ kubectl get pods -A
 1. **Use envtest for unit-level controller tests** - Fast and no Docker needed
 2. **Use kind for integration tests** - When you need a real cluster
 3. **Always clean up test resources** - Prevents test pollution
-4. **Use Eventually() for async operations** - Controllers are eventually consistent
-5. **Keep test data minimal** - Specify only the fields the test needs
+4. **Stop every `localtest.LocalTestEnv` you start** - Register `t.Cleanup(func() { require.NoError(t, env.Stop()) })` right after `Start`. Otherwise its etcd and kube-apiserver keep running after the test binary exits.
+5. **Use Eventually() for async operations** - Controllers are eventually consistent
+6. **Keep test data minimal** - Specify only the fields the test needs
