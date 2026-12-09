@@ -145,6 +145,7 @@ func (r *SiteReconciler) reconcileConnect(
 			ChronicleAgentImage:          site.Spec.Chronicle.AgentImage,
 			AdditionalVolumes:            additionalVolumes,
 			NodeSelector:                 site.Spec.Connect.NodeSelector,
+			TopologySpreadConstraints:    site.Spec.Connect.TopologySpreadConstraints,
 			Resources:                    site.Spec.Connect.Resources,
 			AddEnv:                       site.Spec.Connect.AddEnv,
 			EnvVars:                      site.Spec.Connect.EnvVars,

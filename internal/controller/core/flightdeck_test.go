@@ -437,3 +437,30 @@ func TestResolveFlightdeckImage(t *testing.T) {
 		})
 	}
 }
+
+func TestFlightdeckReconciler_TopologySpreadConstraints(t *testing.T) {
+	fdName := "tsc-flightdeck"
+	fdNamespace := "posit-team"
+	fd := defaultFlightdeck(fdName, fdNamespace)
+	fd.Spec.TopologySpreadConstraints = []corev1.TopologySpreadConstraint{archSpread()}
+
+	cli, _, err := runFakeFlightdeckReconciler(t, fdNamespace, fdName, fd)
+	require.NoError(t, err)
+
+	dep := &appsv1.Deployment{}
+	require.NoError(t, cli.Get(context.TODO(), client.ObjectKey{Name: fd.ComponentName(), Namespace: fdNamespace}, dep))
+	assertFilledSpread(t, dep.Spec.Template.Spec.TopologySpreadConstraints, "tsc-flightdeck-flightdeck", "test-site", []string{"pod-template-hash"})
+}
+
+func TestFlightdeckReconciler_TopologySpreadConstraintsUnset(t *testing.T) {
+	fdName := "no-tsc-flightdeck"
+	fdNamespace := "posit-team"
+	fd := defaultFlightdeck(fdName, fdNamespace)
+
+	cli, _, err := runFakeFlightdeckReconciler(t, fdNamespace, fdName, fd)
+	require.NoError(t, err)
+
+	dep := &appsv1.Deployment{}
+	require.NoError(t, cli.Get(context.TODO(), client.ObjectKey{Name: fd.ComponentName(), Namespace: fdNamespace}, dep))
+	assert.Nil(t, dep.Spec.Template.Spec.TopologySpreadConstraints)
+}

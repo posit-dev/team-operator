@@ -1,0 +1,6 @@
+# Generated files: collapsed by default in GitHub diffs. Regenerate with `just mgenerate` and `make helm-generate`.
+**/zz_generated.*.go linguist-generated=true
+client-go/** linguist-generated=true
+config/crd/bases/*.yaml linguist-generated=true
+internal/crdapply/bases/*.yaml linguist-generated=true
+dist/chart/templates/crd/*.yaml linguist-generated=true

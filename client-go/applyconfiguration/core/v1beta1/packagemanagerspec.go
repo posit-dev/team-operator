@@ -24,6 +24,7 @@ type PackageManagerSpecApplyConfiguration struct {
 	IngressAnnotations           map[string]string                         `json:"ingressAnnotations,omitempty"`
 	ImagePullSecrets             []string                                  `json:"imagePullSecrets,omitempty"`
 	NodeSelector                 map[string]string                         `json:"nodeSelector,omitempty"`
+	TopologySpreadConstraints    []v1.TopologySpreadConstraint             `json:"topologySpreadConstraints,omitempty"`
 	Resources                    *v1.ResourceRequirements                  `json:"resources,omitempty"`
 	AddEnv                       map[string]string                         `json:"addEnv,omitempty"`
 	EnvVars                      []v1.EnvVar                               `json:"envVars,omitempty"`
@@ -149,6 +150,16 @@ func (b *PackageManagerSpecApplyConfiguration) WithNodeSelector(entries map[stri
 	}
 	for k, v := range entries {
 		b.NodeSelector[k] = v
+	}
+	return b
+}
+
+// WithTopologySpreadConstraints adds the given value to the TopologySpreadConstraints field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, values provided by each call will be appended to the TopologySpreadConstraints field.
+func (b *PackageManagerSpecApplyConfiguration) WithTopologySpreadConstraints(values ...v1.TopologySpreadConstraint) *PackageManagerSpecApplyConfiguration {
+	for i := range values {
+		b.TopologySpreadConstraints = append(b.TopologySpreadConstraints, values[i])
 	}
 	return b
 }

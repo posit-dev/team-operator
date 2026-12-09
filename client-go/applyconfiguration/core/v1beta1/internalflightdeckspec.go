@@ -12,13 +12,14 @@ import (
 // InternalFlightdeckSpecApplyConfiguration represents a declarative configuration of the InternalFlightdeckSpec type for use
 // with apply.
 type InternalFlightdeckSpecApplyConfiguration struct {
-	Enabled         *bool                                   `json:"enabled,omitempty"`
-	Image           *string                                 `json:"image,omitempty"`
-	ImagePullPolicy *v1.PullPolicy                          `json:"imagePullPolicy,omitempty"`
-	Replicas        *int                                    `json:"replicas,omitempty"`
-	FeatureEnabler  *FeatureEnablerConfigApplyConfiguration `json:"featureEnabler,omitempty"`
-	LogLevel        *string                                 `json:"logLevel,omitempty"`
-	LogFormat       *string                                 `json:"logFormat,omitempty"`
+	Enabled                   *bool                                   `json:"enabled,omitempty"`
+	Image                     *string                                 `json:"image,omitempty"`
+	ImagePullPolicy           *v1.PullPolicy                          `json:"imagePullPolicy,omitempty"`
+	Replicas                  *int                                    `json:"replicas,omitempty"`
+	TopologySpreadConstraints []v1.TopologySpreadConstraint           `json:"topologySpreadConstraints,omitempty"`
+	FeatureEnabler            *FeatureEnablerConfigApplyConfiguration `json:"featureEnabler,omitempty"`
+	LogLevel                  *string                                 `json:"logLevel,omitempty"`
+	LogFormat                 *string                                 `json:"logFormat,omitempty"`
 }
 
 // InternalFlightdeckSpecApplyConfiguration constructs a declarative configuration of the InternalFlightdeckSpec type for use with
@@ -56,6 +57,16 @@ func (b *InternalFlightdeckSpecApplyConfiguration) WithImagePullPolicy(value v1.
 // If called multiple times, the Replicas field is set to the value of the last call.
 func (b *InternalFlightdeckSpecApplyConfiguration) WithReplicas(value int) *InternalFlightdeckSpecApplyConfiguration {
 	b.Replicas = &value
+	return b
+}
+
+// WithTopologySpreadConstraints adds the given value to the TopologySpreadConstraints field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, values provided by each call will be appended to the TopologySpreadConstraints field.
+func (b *InternalFlightdeckSpecApplyConfiguration) WithTopologySpreadConstraints(values ...v1.TopologySpreadConstraint) *InternalFlightdeckSpecApplyConfiguration {
+	for i := range values {
+		b.TopologySpreadConstraints = append(b.TopologySpreadConstraints, values[i])
+	}
 	return b
 }
 
