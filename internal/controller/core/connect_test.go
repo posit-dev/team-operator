@@ -17,6 +17,7 @@ import (
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -26,6 +27,9 @@ import (
 func initConnectReconciler(t *testing.T, ctx context.Context, namespace, name string) (context.Context, *ConnectReconciler, ctrl.Request, client.Client) {
 	localEnv := localtest.LocalTestEnv{}
 	cli, cliScheme, log, err := localEnv.Start(loadSchemes)
+	t.Cleanup(func() {
+		require.NoError(t, localEnv.Stop())
+	})
 	require.NoError(t, err)
 	r := &ConnectReconciler{
 		Client: cli,
@@ -664,6 +668,87 @@ func TestConnectReconciler_ResourcesOverride(t *testing.T) {
 	assertQuantityEqual(t, "8Gi", resources.Limits[corev1.ResourceMemory])
 }
 
+// TestConnectReconciler_TopologySpreadConstraints verifies an explicit
+// Spec.TopologySpreadConstraints passes through onto the server Deployment, with an
+// omitted LabelSelector auto-filled to match this component's own pods. Without this,
+// the constraint would silently match zero pods and never do anything (Kubernetes
+// semantics: a nil LabelSelector matches nothing, not everything).
+func TestConnectReconciler_TopologySpreadConstraints(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	name := "connect-topology-spread"
+
+	ctx, r, req, cli := initConnectReconciler(t, ctx, ns, name)
+
+	c := defineDefaultConnect(t, ns, name)
+	c.Spec.TopologySpreadConstraints = []corev1.TopologySpreadConstraint{
+		{
+			MaxSkew:           1,
+			TopologyKey:       "kubernetes.io/arch",
+			WhenUnsatisfiable: corev1.DoNotSchedule,
+		},
+	}
+
+	err := internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Connect{}, c)
+	require.NoError(t, err)
+
+	c = getConnect(t, cli, ns, name)
+
+	res, err := r.ReconcileConnect(ctx, req, c)
+	require.NoError(t, err)
+	require.True(t, res.IsZero())
+
+	deployment := getDeployment(t, cli, ns, c.ComponentName())
+	got := deployment.Spec.Template.Spec.TopologySpreadConstraints
+	require.Len(t, got, 1)
+	assert.Equal(t, int32(1), got[0].MaxSkew)
+	assert.Equal(t, "kubernetes.io/arch", got[0].TopologyKey)
+	assert.Equal(t, corev1.DoNotSchedule, got[0].WhenUnsatisfiable)
+
+	require.NotNil(t, got[0].LabelSelector, "an omitted LabelSelector must be auto-filled, or the constraint silently matches zero pods")
+	selector, err := metav1.LabelSelectorAsSelector(got[0].LabelSelector)
+	require.NoError(t, err)
+	assert.True(t, selector.Matches(labels.Set(c.KubernetesLabels())),
+		"auto-filled LabelSelector must match this component's own pod labels, or the constraint counts nothing")
+}
+
+// TestConnectReconciler_TopologySpreadConstraintsExplicitSelector verifies that an
+// explicit LabelSelector on a constraint is left untouched, not overridden by the
+// auto-fill default.
+func TestConnectReconciler_TopologySpreadConstraintsExplicitSelector(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	name := "connect-topology-spread-explicit"
+
+	ctx, r, req, cli := initConnectReconciler(t, ctx, ns, name)
+
+	explicitSelector := &metav1.LabelSelector{MatchLabels: map[string]string{"custom": "selector"}}
+
+	c := defineDefaultConnect(t, ns, name)
+	c.Spec.TopologySpreadConstraints = []corev1.TopologySpreadConstraint{
+		{
+			MaxSkew:           1,
+			TopologyKey:       "kubernetes.io/arch",
+			WhenUnsatisfiable: corev1.DoNotSchedule,
+			LabelSelector:     explicitSelector,
+		},
+	}
+
+	err := internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Connect{}, c)
+	require.NoError(t, err)
+
+	c = getConnect(t, cli, ns, name)
+
+	res, err := r.ReconcileConnect(ctx, req, c)
+	require.NoError(t, err)
+	require.True(t, res.IsZero())
+
+	deployment := getDeployment(t, cli, ns, c.ComponentName())
+	got := deployment.Spec.Template.Spec.TopologySpreadConstraints
+	require.Len(t, got, 1)
+	assert.Equal(t, explicitSelector, got[0].LabelSelector, "an explicit LabelSelector must not be overridden by the auto-fill default")
+}
+
 // TestConnectReconciler_DefaultCommand verifies that when Spec.Command/Spec.Args
 // are unset, the rendered connect container falls back to the legacy tini wrapper,
 // so upgrading the operator doesn't change the behavior of existing deployments.
@@ -788,4 +873,45 @@ func TestConnectReconciler_Suspended(t *testing.T) {
 	require.NotNil(t, progressCond, "Progressing condition should be set when suspended")
 	assert.Equal(t, metav1.ConditionFalse, progressCond.Status)
 	assert.Equal(t, status.ReasonSuspended, progressCond.Reason)
+}
+
+func TestConnectReconciler_TopologySpreadConstraintsFillsSelectorAndMatchLabelKeys(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	name := "connect-tsc"
+
+	ctx, r, req, cli := initConnectReconciler(t, ctx, ns, name)
+
+	c := defineDefaultConnect(t, ns, name)
+	c.Spec.TopologySpreadConstraints = []corev1.TopologySpreadConstraint{archSpread()}
+
+	err := internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Connect{}, c)
+	require.NoError(t, err)
+	c = getConnect(t, cli, ns, name)
+
+	res, err := r.ReconcileConnect(ctx, req, c)
+	require.NoError(t, err)
+	require.True(t, res.IsZero())
+
+	deployment := getDeployment(t, cli, ns, c.ComponentName())
+	assertFilledSpread(t, deployment.Spec.Template.Spec.TopologySpreadConstraints, "connect-tsc-connect", "connect-tsc", []string{"pod-template-hash"})
+}
+
+func TestConnectReconciler_TopologySpreadConstraintsUnset(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	name := "connect-no-tsc"
+
+	ctx, r, req, cli := initConnectReconciler(t, ctx, ns, name)
+
+	c := defineDefaultConnect(t, ns, name)
+	err := internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Connect{}, c)
+	require.NoError(t, err)
+	c = getConnect(t, cli, ns, name)
+
+	_, err = r.ReconcileConnect(ctx, req, c)
+	require.NoError(t, err)
+
+	deployment := getDeployment(t, cli, ns, c.ComponentName())
+	assert.Nil(t, deployment.Spec.Template.Spec.TopologySpreadConstraints)
 }

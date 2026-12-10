@@ -288,10 +288,11 @@ func (r *ChronicleReconciler) ensureDeployedService(ctx context.Context, req ctr
 					Labels: c.KubernetesLabels(),
 				},
 				Spec: corev1.PodSpec{
-					EnableServiceLinks: ptr.To(false),
-					NodeSelector:       c.Spec.NodeSelector,
-					ImagePullSecrets:   pullSecrets,
-					ServiceAccountName: c.ComponentName(),
+					EnableServiceLinks:        ptr.To(false),
+					NodeSelector:              c.Spec.NodeSelector,
+					TopologySpreadConstraints: positcov1beta1.ComponentSpecTopologySpreadConstraints(c.Spec.TopologySpreadConstraints, c, false),
+					ImagePullSecrets:          pullSecrets,
+					ServiceAccountName:        c.ComponentName(),
 					Containers: []corev1.Container{
 						{
 							Name:    "chronicle-server",

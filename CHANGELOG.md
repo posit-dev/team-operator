@@ -1,3 +1,17 @@
+# [1.34.0](https://github.com/posit-dev/team-operator/compare/v1.33.3...v1.34.0) (2026-12-09)
+
+
+### Features
+
+* optionally distribute replicas across architectures ([#153](https://github.com/posit-dev/team-operator/issues/153)) ([fa93076](https://github.com/posit-dev/team-operator/commit/fa93076b3f7b83a7412990d7b756358356e18ba5))
+
+## [1.33.3](https://github.com/posit-dev/team-operator/compare/v1.33.2...v1.33.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **test:** stop envtest control planes started by reconciler test helpers ([#179](https://github.com/posit-dev/team-operator/issues/179)) ([8f0191a](https://github.com/posit-dev/team-operator/commit/8f0191a326196387d2f183f32538e6c0642813df))
+
 ## [1.33.2](https://github.com/posit-dev/team-operator/compare/v1.33.1...v1.33.2) (2026-10-29)
 
 

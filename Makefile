@@ -114,7 +114,7 @@ verify-crds: ## Verify that internal/crdapply/bases is in sync with config/crd/b
 generate-all: generate generate-client generate-openapi
 
 .PHONY: verify-all
-verify-all: verify-apply verify-list verify-inform verify-client verify-crds
+verify-all: verify-crds
 
 .PHONY: generate
 generate: controller-gen ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.

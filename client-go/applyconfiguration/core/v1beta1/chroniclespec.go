@@ -12,16 +12,17 @@ import (
 // ChronicleSpecApplyConfiguration represents a declarative configuration of the ChronicleSpec type for use
 // with apply.
 type ChronicleSpecApplyConfiguration struct {
-	Suspended            *bool                              `json:"suspended,omitempty"`
-	Config               *ChronicleConfigApplyConfiguration `json:"config,omitempty"`
-	ImagePullSecrets     []string                           `json:"imagePullSecrets,omitempty"`
-	NodeSelector         map[string]string                  `json:"nodeSelector,omitempty"`
-	Resources            *v1.ResourceRequirements           `json:"resources,omitempty"`
-	AddEnv               map[string]string                  `json:"addEnv,omitempty"`
-	Image                *string                            `json:"image,omitempty"`
-	AwsAccountId         *string                            `json:"awsAccountId,omitempty"`
-	ClusterDate          *string                            `json:"clusterDate,omitempty"`
-	WorkloadCompoundName *string                            `json:"workloadCompoundName,omitempty"`
+	Suspended                 *bool                              `json:"suspended,omitempty"`
+	Config                    *ChronicleConfigApplyConfiguration `json:"config,omitempty"`
+	ImagePullSecrets          []string                           `json:"imagePullSecrets,omitempty"`
+	NodeSelector              map[string]string                  `json:"nodeSelector,omitempty"`
+	TopologySpreadConstraints []v1.TopologySpreadConstraint      `json:"topologySpreadConstraints,omitempty"`
+	Resources                 *v1.ResourceRequirements           `json:"resources,omitempty"`
+	AddEnv                    map[string]string                  `json:"addEnv,omitempty"`
+	Image                     *string                            `json:"image,omitempty"`
+	AwsAccountId              *string                            `json:"awsAccountId,omitempty"`
+	ClusterDate               *string                            `json:"clusterDate,omitempty"`
+	WorkloadCompoundName      *string                            `json:"workloadCompoundName,omitempty"`
 }
 
 // ChronicleSpecApplyConfiguration constructs a declarative configuration of the ChronicleSpec type for use with
@@ -66,6 +67,16 @@ func (b *ChronicleSpecApplyConfiguration) WithNodeSelector(entries map[string]st
 	}
 	for k, v := range entries {
 		b.NodeSelector[k] = v
+	}
+	return b
+}
+
+// WithTopologySpreadConstraints adds the given value to the TopologySpreadConstraints field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, values provided by each call will be appended to the TopologySpreadConstraints field.
+func (b *ChronicleSpecApplyConfiguration) WithTopologySpreadConstraints(values ...v1.TopologySpreadConstraint) *ChronicleSpecApplyConfiguration {
+	for i := range values {
+		b.TopologySpreadConstraints = append(b.TopologySpreadConstraints, values[i])
 	}
 	return b
 }
