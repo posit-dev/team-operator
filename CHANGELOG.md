@@ -1,3 +1,10 @@
+## [1.34.1](https://github.com/posit-dev/team-operator/compare/v1.34.0...v1.34.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* use IfNotPresent pull policy for Connect content-init container ([#177](https://github.com/posit-dev/team-operator/issues/177)) ([5385944](https://github.com/posit-dev/team-operator/commit/5385944c4b721da036cdbdb9e1c5d0a904c672ee))
+
 # [1.34.0](https://github.com/posit-dev/team-operator/compare/v1.33.3...v1.34.0) (2026-12-09)
 
 
