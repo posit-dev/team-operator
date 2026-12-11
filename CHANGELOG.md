@@ -1,3 +1,10 @@
+## [1.34.2](https://github.com/posit-dev/team-operator/compare/v1.34.1...v1.34.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** bump go-jose, x/net, swag, and otel trace modules for CVEs ([#180](https://github.com/posit-dev/team-operator/issues/180)) ([6a14c07](https://github.com/posit-dev/team-operator/commit/6a14c07f8b1b29c30250e5a7327a50672baccf06))
+
 ## [1.34.1](https://github.com/posit-dev/team-operator/compare/v1.34.0...v1.34.1) (2026-12-10)
 
 
