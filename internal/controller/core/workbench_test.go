@@ -408,6 +408,56 @@ func TestWorkbenchLoadBalancingDisabled(t *testing.T) {
 	}
 }
 
+func TestWorkbenchPositronPinServerPod(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	name := "workbench-positron-pin"
+
+	ctx, r, req, cli := initWorkbenchReconciler(t, ctx, ns, name)
+
+	wb := defineDefaultWorkbench(t, ns, name)
+	wb.Spec.Config.RServer = &positcov1beta1.WorkbenchRServerConfig{
+		LauncherPositronInitContainerEnabled:   positronInitContainerEnabled("2026.12.0-353"),
+		LauncherPositronInitContainerImageName: positronInitContainerImage("2026.12.0-353"),
+		LauncherPositronInitContainerImageTag:  positronInitContainerImageTag("2026.12.0-353"),
+	}
+
+	err := internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Workbench{}, wb)
+	require.NoError(t, err)
+	wb = getWorkbench(t, cli, ns, name)
+	_, err = r.ReconcileWorkbench(ctx, req, wb)
+	require.NoError(t, err)
+
+	spec := getDeployment(t, cli, ns, name+"-workbench").Spec.Template.Spec
+
+	var init corev1.Container
+	for _, c := range spec.InitContainers {
+		if c.Name == "positron-init" {
+			init = c
+		}
+	}
+	require.Equal(t, "positron-init", init.Name, "Deployment should have positron-init init container")
+	assert.Equal(t, "posit/workbench-positron-init:2026.12.0-353", init.Image)
+	assert.Contains(t, init.Env, corev1.EnvVar{Name: "PWB_POSITRON_TARGET", Value: "positron,positron-docs"})
+	assert.Equal(t, []corev1.VolumeMount{{Name: "positron-server", MountPath: "/mnt/init"}}, init.VolumeMounts)
+
+	// Must match the directory derivePositronExe points positron.conf `exe` at.
+	assert.Contains(t, spec.Containers[0].VolumeMounts, corev1.VolumeMount{
+		Name:      "positron-server",
+		MountPath: "/usr/lib/rstudio-server/bin/positron-server/2026.12.0-353",
+	})
+	assert.Contains(t, derivePositronExe("", "2026.12.0-353"), "/usr/lib/rstudio-server/bin/positron-server/2026.12.0-353/")
+
+	var found bool
+	for _, v := range spec.Volumes {
+		if v.Name == "positron-server" {
+			found = true
+			assert.NotNil(t, v.EmptyDir)
+		}
+	}
+	assert.True(t, found, "Deployment should have positron-server volume")
+}
+
 func TestWorkbenchPodDisruptionBudgets(t *testing.T) {
 	ctx := context.Background()
 	ns := "posit-team"
