@@ -2,6 +2,8 @@ package product
 
 import (
 	"fmt"
+	"regexp"
+	"strings"
 
 	"github.com/pkg/errors"
 	"gopkg.in/yaml.v3"
@@ -75,7 +77,7 @@ func (r *ConnectRuntimeImageDefinition) GenerateImageEntry() (RuntimeYAMLImageEn
 		if r.OSVersion == "" {
 			return RuntimeYAMLImageEntry{}, errors.Wrap(InvalidConnectRuntimeImageDefinitionError, "missing OS version defined")
 		}
-		tag = fmt.Sprintf("r%s-py%s-%s", r.RVersion, r.PyVersion, r.OSVersion)
+		tag = r.defaultTag()
 	}
 
 	optionalR := RuntimeYAMLSection{}
@@ -115,4 +117,25 @@ func (r *ConnectRuntimeImageDefinition) GenerateImageEntry() (RuntimeYAMLImageEn
 		R:      optionalR,
 		Quarto: optionalQuarto,
 	}, nil
+}
+
+var compactUbuntu = regexp.MustCompile(`^ubuntu(\d\d)(\d\d)$`)
+
+// isPositContentRepo is true for docker.io/posit/connect-content, whose tags are named
+// R<version>-python<version>-<os> rather than the older r<version>-py<version>-<os>.
+func isPositContentRepo(repo string) bool {
+	repo = strings.TrimPrefix(strings.TrimPrefix(repo, "docker.io/"), "index.docker.io/")
+	return repo == "posit/connect-content"
+}
+
+// defaultTag builds the image tag from the R, Python and OS versions.
+func (r *ConnectRuntimeImageDefinition) defaultTag() string {
+	if isPositContentRepo(r.Repo) {
+		os := r.OSVersion
+		if m := compactUbuntu.FindStringSubmatch(os); m != nil {
+			os = fmt.Sprintf("ubuntu-%s.%s", m[1], m[2])
+		}
+		return fmt.Sprintf("R%s-python%s-%s", r.RVersion, r.PyVersion, os)
+	}
+	return fmt.Sprintf("r%s-py%s-%s", r.RVersion, r.PyVersion, r.OSVersion)
 }

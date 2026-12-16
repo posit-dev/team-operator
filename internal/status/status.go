@@ -78,7 +78,7 @@ func DesiredReplicas(replicas *int32) int32 {
 }
 
 // ExtractVersion extracts a version string from a container image reference.
-// For example, "ghcr.io/rstudio/rstudio-connect:2024.06.0" returns "2024.06.0".
+// For example, "docker.io/posit/connect:2026.12.0-ubuntu-24.04" returns "2026.12.0-ubuntu-24.04".
 // Also handles digest references: "image:2024.06.0@sha256:abc" returns "2024.06.0".
 // Returns empty string if no tag is found.
 func ExtractVersion(image string) string {

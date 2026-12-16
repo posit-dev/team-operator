@@ -8,6 +8,8 @@ package v1beta1
 import (
 	"context"
 	"fmt"
+	"regexp"
+	"strings"
 
 	"github.com/posit-dev/team-operator/api/product"
 	corev1 "k8s.io/api/core/v1"
@@ -16,8 +18,10 @@ import (
 	v1 "sigs.k8s.io/secrets-store-csi-driver/apis/v1"
 )
 
-// DefaultRuntimeImageRepo is the default container image repository for Connect runtime images
-const DefaultRuntimeImageRepo = "ghcr.io/rstudio/content-pro"
+// DefaultRuntimeImageRepo is the default container image repository for Connect runtime images.
+// The rstudio/* images (ghcr.io/rstudio/content-pro) stop being published at the end of 2026; set
+// repo explicitly to keep using them.
+const DefaultRuntimeImageRepo = "docker.io/posit/connect-content"
 
 // ConnectRuntimeImageSpec defines a runtime image for Connect off-host execution
 type ConnectRuntimeImageSpec struct {
@@ -37,8 +41,11 @@ type ConnectRuntimeImageSpec struct {
 	// +kubebuilder:validation:MinLength=1
 	QuartoVersion string `json:"quartoVersion"`
 
-	// Repo is the container image repository (e.g., "ghcr.io/rstudio/content-pro")
-	// +kubebuilder:default="ghcr.io/rstudio/content-pro"
+	// Repo is the container image repository (e.g., "docker.io/posit/connect-content").
+	// For docker.io/posit/connect-content the tag is "R<rVersion>-python<pyVersion>-<os>" (for example
+	// R4.6.2-python3.15.3-ubuntu-24.04) and osVersion "ubuntu2204" is written "ubuntu-22.04". Other
+	// repositories keep the older "r<rVersion>-py<pyVersion>-<osVersion>" tag.
+	// +kubebuilder:default="docker.io/posit/connect-content"
 	// +optional
 	Repo string `json:"repo,omitempty"`
 }
@@ -319,6 +326,8 @@ func (c *Connect) OwnerReferencesForChildren() []metav1.OwnerReference {
 	}
 }
 
+// DefaultRuntimeYAML lists the default content images: docker.io/posit/connect-content tags that exist for
+// Ubuntu 22.04 (the tag carries the exact R and Python versions; the Quarto versions are the ones inside).
 func (c *Connect) DefaultRuntimeYAML() (string, error) {
 	def := product.ConnectRuntimeDefinition{
 		Images: []product.RuntimeYAMLImageEntry{},
@@ -326,24 +335,24 @@ func (c *Connect) DefaultRuntimeYAML() (string, error) {
 
 	for _, img := range []product.ConnectRuntimeImageDefinition{
 		{
-			PyVersion:     "3.13.9",
+			PyVersion:     "3.13.12",
 			RVersion:      "4.5.2",
 			OSVersion:     "ubuntu2204",
-			QuartoVersion: "1.8.25",
+			QuartoVersion: "1.8.27",
 			Repo:          DefaultRuntimeImageRepo,
 		},
 		{
-			PyVersion:     "3.12.4",
-			RVersion:      "4.4.1",
+			PyVersion:     "3.12.15",
+			RVersion:      "4.4.3",
 			OSVersion:     "ubuntu2204",
-			QuartoVersion: "1.4.557",
+			QuartoVersion: "1.10.18",
 			Repo:          DefaultRuntimeImageRepo,
 		},
 		{
-			PyVersion:     "3.11.3",
-			RVersion:      "4.2.2",
+			PyVersion:     "3.11.16",
+			RVersion:      "4.2.3",
 			OSVersion:     "ubuntu2204",
-			QuartoVersion: "1.3.340",
+			QuartoVersion: "1.10.18",
 			Repo:          DefaultRuntimeImageRepo,
 		},
 	} {
@@ -926,7 +935,7 @@ func (c *Connect) CreateSessionVolumeFactory(ctx context.Context) *product.Multi
 	if img == "" {
 		// set a default for now...
 		// TODO: make this better!! determine version from somewhere?
-		img = "ghcr.io/rstudio/rstudio-connect-content-init:ubuntu2204-2024.06.0"
+		img = DefaultContentInitImage(c.Spec.Image)
 	}
 
 	mcv := &product.MultiContainerVolumeFactory{
@@ -983,4 +992,45 @@ func (c *Connect) CreateSessionVolumeFactory(ctx context.Context) *product.Multi
 	product.ConfigureDsn(c, mcv)
 
 	return mcv
+}
+
+// contentInitRepo is the repository of the Connect content init image.
+const contentInitRepo = "docker.io/posit/connect-content-init"
+
+// fallbackContentInitTag is used when the Connect image tag does not say which version it is.
+const fallbackContentInitTag = "2026.05.1-ubuntu-22.04"
+
+var (
+	// new style Connect tags: 2026.12.0-ubuntu-24.04 (the content init image uses the same tag)
+	newConnectTag = regexp.MustCompile(`^\d{4}\.\d+\.\d+(-ubuntu-\d+\.\d+)?(-(std|min|pro))?$`)
+	// old style Connect tags: ubuntu2204-2024.06.0
+	oldConnectTag = regexp.MustCompile(`^ubuntu(\d\d)(\d\d)-(\d{4}\.\d+\.\d+)$`)
+)
+
+// DefaultContentInitImage picks the content init image for a Connect image. The init image has to match the
+// Connect version, so the version in the Connect tag is reused: posit/connect:2026.12.0-ubuntu-24.04 gives
+// posit/connect-content-init:2026.12.0-ubuntu-24.04, rstudio-connect:ubuntu2204-2024.06.0 gives
+// 2024.06.0-ubuntu-22.04. Without a recognisable tag a pinned fallback is used.
+func DefaultContentInitImage(connectImage string) string {
+	tag := imageTag(connectImage)
+	switch {
+	case newConnectTag.MatchString(tag):
+		return contentInitRepo + ":" + strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(tag, "-std"), "-min"), "-pro")
+	case oldConnectTag.MatchString(tag):
+		m := oldConnectTag.FindStringSubmatch(tag)
+		return fmt.Sprintf("%s:%s-ubuntu-%s.%s", contentInitRepo, m[3], m[1], m[2])
+	}
+	return contentInitRepo + ":" + fallbackContentInitTag
+}
+
+// imageTag returns the tag of an image reference, without any digest ("" when there is none).
+func imageTag(image string) string {
+	if i := strings.LastIndex(image, "@"); i != -1 {
+		image = image[:i]
+	}
+	name := image[strings.LastIndex(image, "/")+1:]
+	if i := strings.LastIndex(name, ":"); i != -1 {
+		return name[i+1:]
+	}
+	return ""
 }

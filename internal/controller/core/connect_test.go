@@ -750,7 +750,7 @@ func TestConnectReconciler_TopologySpreadConstraintsExplicitSelector(t *testing.
 }
 
 // TestConnectReconciler_DefaultCommand verifies that when Spec.Command/Spec.Args
-// are unset, the rendered connect container falls back to the legacy tini wrapper,
+// are unset, the rendered connect container falls back to the the image entrypoint,
 // so upgrading the operator doesn't change the behavior of existing deployments.
 func TestConnectReconciler_DefaultCommand(t *testing.T) {
 	ctx := context.Background()
@@ -772,8 +772,8 @@ func TestConnectReconciler_DefaultCommand(t *testing.T) {
 
 	deployment := getDeployment(t, cli, ns, c.ComponentName())
 	container := deployment.Spec.Template.Spec.Containers[0]
-	assert.Equal(t, []string{"tini", "--"}, container.Command, "Command should default to the legacy tini wrapper")
-	assert.Equal(t, []string{"/usr/local/bin/startup.sh"}, container.Args, "Args should default to the legacy tini wrapper")
+	assert.Empty(t, container.Command, "Command should be left to the image (the posit/* images have no tini)")
+	assert.Empty(t, container.Args, "Args should be left to the image")
 }
 
 // TestConnectReconciler_CommandOverride verifies that explicit Spec.Command/Spec.Args

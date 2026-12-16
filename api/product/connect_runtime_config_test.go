@@ -129,3 +129,20 @@ func TestConnectRuntimeImageDefinition(t *testing.T) {
 		})
 	})
 }
+
+func TestPositContentRepoTagFormat(t *testing.T) {
+	r := require.New(t)
+	def := ConnectRuntimeImageDefinition{
+		PyVersion: "3.15.3", RVersion: "4.6.2", OSVersion: "ubuntu2404", QuartoVersion: "1.8.25",
+		Repo: "docker.io/posit/connect-content",
+	}
+	r.Equal("docker.io/posit/connect-content:R4.6.2-python3.15.3-ubuntu-24.04", def.MustGenerateImageEntry().Name)
+	def.OSVersion = "ubuntu-22.04"
+	r.Equal("docker.io/posit/connect-content:R4.6.2-python3.15.3-ubuntu-22.04", def.MustGenerateImageEntry().Name)
+	def.Repo = "posit/connect-content"
+	r.Equal("posit/connect-content:R4.6.2-python3.15.3-ubuntu-22.04", def.MustGenerateImageEntry().Name)
+	// another repository keeps the older tag format
+	def.Repo = "ghcr.io/rstudio/content-pro"
+	def.OSVersion = "ubuntu2204"
+	r.Equal("ghcr.io/rstudio/content-pro:r4.6.2-py3.15.3-ubuntu2204", def.MustGenerateImageEntry().Name)
+}
