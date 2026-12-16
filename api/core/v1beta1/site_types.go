@@ -833,8 +833,9 @@ type PositronConfig struct {
 
 	// Version pins a specific Positron Pro version for sessions. When set,
 	// team-operator attaches the posit/workbench-positron-init:<version>
-	// init container to session pods and the Workbench server pod and points positron.conf `exe` at the
-	// delivered binary. When empty, Workbench uses its bundled Positron.
+	// init container to session pods and the Workbench server pod and
+	// points positron.conf `exe` at the delivered binary. When empty,
+	// Workbench uses its bundled Positron.
 	// Setting Exe explicitly suppresses the auto-derived path.
 	// +optional
 	Version string `json:"version,omitempty"`
