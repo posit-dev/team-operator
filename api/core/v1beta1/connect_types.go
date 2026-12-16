@@ -53,9 +53,19 @@ type ConnectRuntimeImageSpec struct {
 // ToProductDefinition converts a CRD spec to the internal product type
 func (s *ConnectRuntimeImageSpec) ToProductDefinition() product.ConnectRuntimeImageDefinition {
 	repo := s.Repo
-	if repo == "" {
+	useDefault := repo == ""
+	if useDefault {
 		repo = DefaultRuntimeImageRepo
 	}
+	def := s.toDefinition(repo)
+	if useDefault {
+		// the old default repository is going away: move the pairs it published to their closest new image
+		def = product.MapLegacyRuntime(def)
+	}
+	return def
+}
+
+func (s *ConnectRuntimeImageSpec) toDefinition(repo string) product.ConnectRuntimeImageDefinition {
 	return product.ConnectRuntimeImageDefinition{
 		PyVersion:     s.PyVersion,
 		RVersion:      s.RVersion,
@@ -998,7 +1008,7 @@ func (c *Connect) CreateSessionVolumeFactory(ctx context.Context) *product.Multi
 const contentInitRepo = "docker.io/posit/connect-content-init"
 
 // fallbackContentInitTag is used when the Connect image tag does not say which version it is.
-const fallbackContentInitTag = "2026.05.1-ubuntu-22.04"
+const fallbackContentInitTag = "2026.11.1"
 
 var (
 	// new style Connect tags: 2026.12.0-ubuntu-24.04 (the content init image uses the same tag)
@@ -1008,17 +1018,17 @@ var (
 )
 
 // DefaultContentInitImage picks the content init image for a Connect image. The init image has to match the
-// Connect version, so the version in the Connect tag is reused: posit/connect:2026.12.0-ubuntu-24.04 gives
-// posit/connect-content-init:2026.12.0-ubuntu-24.04, rstudio-connect:ubuntu2204-2024.06.0 gives
-// 2024.06.0-ubuntu-22.04. Without a recognisable tag a pinned fallback is used.
+// Connect version, so the version in the Connect tag is reused. It is published under the plain version tag for
+// every release (an "-ubuntu-22.04" form exists only for some), so that is the tag used:
+// posit/connect:2026.12.0-ubuntu-24.04 and rstudio-connect:ubuntu2204-2024.06.0 give
+// posit/connect-content-init:2026.12.0 and :2024.06.0. Without a recognisable tag a pinned fallback is used.
 func DefaultContentInitImage(connectImage string) string {
 	tag := imageTag(connectImage)
 	switch {
 	case newConnectTag.MatchString(tag):
-		return contentInitRepo + ":" + strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(tag, "-std"), "-min"), "-pro")
+		return contentInitRepo + ":" + strings.SplitN(tag, "-", 2)[0]
 	case oldConnectTag.MatchString(tag):
-		m := oldConnectTag.FindStringSubmatch(tag)
-		return fmt.Sprintf("%s:%s-ubuntu-%s.%s", contentInitRepo, m[3], m[1], m[2])
+		return contentInitRepo + ":" + oldConnectTag.FindStringSubmatch(tag)[3]
 	}
 	return contentInitRepo + ":" + fallbackContentInitTag
 }

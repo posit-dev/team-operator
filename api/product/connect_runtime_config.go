@@ -104,7 +104,7 @@ func (r *ConnectRuntimeImageDefinition) GenerateImageEntry() (RuntimeYAMLImageEn
 	if r.QuartoVersion != "" {
 		optionalQuarto = RuntimeYAMLSection{Installations: []RuntimeYAMLInstallation{
 			{
-				Path:    fmt.Sprintf("/opt/quarto/%s/bin/quarto", r.QuartoVersion),
+				Path:    r.quartoPath(),
 				Version: r.QuartoVersion,
 			},
 		},
@@ -119,8 +119,6 @@ func (r *ConnectRuntimeImageDefinition) GenerateImageEntry() (RuntimeYAMLImageEn
 	}, nil
 }
 
-var compactUbuntu = regexp.MustCompile(`^ubuntu(\d\d)(\d\d)$`)
-
 // isPositContentRepo is true for docker.io/posit/connect-content, whose tags are named
 // R<version>-python<version>-<os> rather than the older r<version>-py<version>-<os>.
 func isPositContentRepo(repo string) bool {
@@ -132,10 +130,78 @@ func isPositContentRepo(repo string) bool {
 func (r *ConnectRuntimeImageDefinition) defaultTag() string {
 	if isPositContentRepo(r.Repo) {
 		os := r.OSVersion
-		if m := compactUbuntu.FindStringSubmatch(os); m != nil {
+		if m := compactOS.FindStringSubmatch(os); m != nil {
 			os = fmt.Sprintf("ubuntu-%s.%s", m[1], m[2])
+		}
+		switch os {
+		case "jammy":
+			os = "ubuntu-22.04"
+		case "noble":
+			os = "ubuntu-24.04"
 		}
 		return fmt.Sprintf("R%s-python%s-%s", r.RVersion, r.PyVersion, os)
 	}
 	return fmt.Sprintf("r%s-py%s-%s", r.RVersion, r.PyVersion, r.OSVersion)
+}
+
+// quartoPath is where the image has Quarto: /opt/quarto/<version>/bin/quarto in the old content-pro images,
+// /opt/quarto/bin/quarto in docker.io/posit/connect-content.
+func (r *ConnectRuntimeImageDefinition) quartoPath() string {
+	if isPositContentRepo(r.Repo) {
+		return "/opt/quarto/bin/quarto"
+	}
+	return fmt.Sprintf("/opt/quarto/%s/bin/quarto", r.QuartoVersion)
+}
+
+// LegacyContentRepo is the old default runtime image repository. It stops being published at the end of 2026.
+const LegacyContentRepo = "ghcr.io/rstudio/content-pro"
+
+type publishedRuntime struct{ R, Py, Quarto string }
+
+// legacyRuntimeMap maps every R and Python pair that ghcr.io/rstudio/content-pro published for Ubuntu 22.04
+// (ubuntu2204 and jammy) to the closest image in docker.io/posit/connect-content: the same R minor and Python
+// minor, the same R patch when it exists, otherwise the newest. The posit images carry exactly one R and one
+// Python (at /opt/R/<version> and /opt/python/<version>) and use their own Quarto, so the versions in the
+// runtime.yaml entry come from this table, not from the request. Quarto versions were read from the image
+// labels on 2026-12-16.
+var legacyRuntimeMap = map[string]publishedRuntime{
+	"4.2.2|3.11.3": {"4.2.3", "3.11.16", "1.10.18"},
+	"4.2.3|3.11.9": {"4.2.3", "3.11.16", "1.10.18"},
+	"4.3.3|3.12.3": {"4.3.3", "3.12.14", "1.10.18"},
+	"4.4.0|3.12.3": {"4.4.3", "3.12.15", "1.10.18"},
+	"4.4.1|3.12.4": {"4.4.3", "3.12.15", "1.10.18"},
+	"4.4.2|3.13.1": {"4.4.3", "3.13.18", "1.11.9"},
+	"4.5.1|3.13.5": {"4.5.3", "3.13.18", "1.11.9"},
+	"4.5.2|3.13.9": {"4.5.2", "3.13.12", "1.8.27"},
+}
+
+// legacyOnlyRuntimes are old Ubuntu 22.04 pairs with no equivalent in docker.io/posit/connect-content, which
+// starts at R 4.2: R 3.6, 4.0 and 4.1. They stay on the old repository, which keeps working until it is withdrawn.
+var legacyOnlyRuntimes = map[string]bool{
+	"3.6.3|3.8.16": true, "3.6.3|3.8.19": true,
+	"4.0.5|3.9.16": true, "4.0.5|3.9.19": true,
+	"4.1.3|3.10.11": true, "4.1.3|3.10.14": true,
+}
+
+var compactOS = regexp.MustCompile(`^ubuntu(\d\d)(\d\d)$`)
+
+// MapLegacyRuntime is applied to runtime images that use the default repository. A pair the old repository
+// published is moved to its closest posit/connect-content image (or kept on the old repository when there is
+// none: Ubuntu 18.04 and R before 4.2). Anything else is used as given.
+func MapLegacyRuntime(d ConnectRuntimeImageDefinition) ConnectRuntimeImageDefinition {
+	key := d.RVersion + "|" + d.PyVersion
+	switch d.OSVersion {
+	case "ubuntu1804", "bionic":
+		d.Repo = LegacyContentRepo
+		return d
+	case "ubuntu2204", "jammy", "ubuntu-22.04":
+		if legacyOnlyRuntimes[key] {
+			d.Repo = LegacyContentRepo
+			return d
+		}
+		if m, ok := legacyRuntimeMap[key]; ok {
+			d.RVersion, d.PyVersion, d.QuartoVersion = m.R, m.Py, m.Quarto
+		}
+	}
+	return d
 }

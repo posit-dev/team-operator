@@ -592,10 +592,11 @@ func TestConnect_SiteSessionSecretProviderClass(t *testing.T) {
 
 func TestDefaultContentInitImage(t *testing.T) {
 	r := require.New(t)
-	r.Equal("docker.io/posit/connect-content-init:2026.12.0-ubuntu-24.04", DefaultContentInitImage("docker.io/posit/connect:2026.12.0-ubuntu-24.04"))
-	r.Equal("docker.io/posit/connect-content-init:2026.12.0-ubuntu-24.04", DefaultContentInitImage("docker.io/posit/connect:2026.12.0-ubuntu-24.04-std"))
-	r.Equal("docker.io/posit/connect-content-init:2024.06.0-ubuntu-22.04", DefaultContentInitImage("ghcr.io/rstudio/rstudio-connect:ubuntu2204-2024.06.0"))
-	r.Equal("docker.io/posit/connect-content-init:2026.12.0-ubuntu-24.04", DefaultContentInitImage("docker.io/posit/connect:2026.12.0-ubuntu-24.04@sha256:abc"))
+	r.Equal("docker.io/posit/connect-content-init:2026.12.0", DefaultContentInitImage("docker.io/posit/connect:2026.12.0-ubuntu-24.04"))
+	r.Equal("docker.io/posit/connect-content-init:2026.12.0", DefaultContentInitImage("docker.io/posit/connect:2026.12.0-ubuntu-24.04-std"))
+	r.Equal("docker.io/posit/connect-content-init:2026.12.0", DefaultContentInitImage("docker.io/posit/connect:2026.12.0"))
+	r.Equal("docker.io/posit/connect-content-init:2024.06.0", DefaultContentInitImage("ghcr.io/rstudio/rstudio-connect:ubuntu2204-2024.06.0"))
+	r.Equal("docker.io/posit/connect-content-init:2026.12.0", DefaultContentInitImage("docker.io/posit/connect:2026.12.0-ubuntu-24.04@sha256:abc"))
 	// no usable version in the tag
 	r.Equal("docker.io/posit/connect-content-init:"+fallbackContentInitTag, DefaultContentInitImage("docker.io/posit/connect:ubuntu-24.04"))
 	r.Equal("docker.io/posit/connect-content-init:"+fallbackContentInitTag, DefaultContentInitImage(""))

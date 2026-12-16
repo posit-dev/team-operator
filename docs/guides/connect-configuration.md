@@ -123,7 +123,7 @@ spec:
     imagePullPolicy: IfNotPresent
 
     # Session image for content execution (init container)
-    sessionImage: "docker.io/posit/connect-content-init:2026.12.0-ubuntu-22.04"
+    sessionImage: "docker.io/posit/connect-content-init:2026.12.0"
 ```
 
 **Important:** The `sessionImage` is used as an init container in content execution jobs. It prepares the runtime environment before content runs.
@@ -1032,7 +1032,7 @@ spec:
   connect:
     image: ghcr.io/posit-dev/connect:ubuntu22-2024.10.0
     replicas: 2
-    sessionImage: docker.io/posit/connect-content-init:2026.12.0-ubuntu-22.04
+    sessionImage: docker.io/posit/connect-content-init:2026.12.0
 
     license:
       type: FILE

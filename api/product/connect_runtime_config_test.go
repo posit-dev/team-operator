@@ -1,6 +1,9 @@
 package product
 
 import (
+	"os"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -145,4 +148,57 @@ func TestPositContentRepoTagFormat(t *testing.T) {
 	def.Repo = "ghcr.io/rstudio/content-pro"
 	def.OSVersion = "ubuntu2204"
 	r.Equal("ghcr.io/rstudio/content-pro:r4.6.2-py3.15.3-ubuntu2204", def.MustGenerateImageEntry().Name)
+}
+
+// Every R and Python pair that ghcr.io/rstudio/content-pro published resolves to something that exists: either a
+// docker.io/posit/connect-content tag (snapshot in testdata, read from the registry on 2026-12-16) or, where there
+// is no equivalent, the old repository with the original tag.
+func TestEveryLegacyContentProTagResolves(t *testing.T) {
+	r := require.New(t)
+	oldTags := readLines(t, "testdata/content-pro-tags.txt")
+	published := map[string]bool{}
+	for _, l := range readLines(t, "testdata/connect-content-published.txt") {
+		published[l] = true
+	}
+	re := regexp.MustCompile(`^r(\d+\.\d+\.\d+)-py(\d+\.\d+\.\d+)-(ubuntu\d+|jammy|bionic|focal)$`)
+	var moved, kept int
+	for _, tag := range oldTags {
+		m := re.FindStringSubmatch(tag)
+		r.NotNil(m, tag)
+		def := MapLegacyRuntime(ConnectRuntimeImageDefinition{
+			RVersion: m[1], PyVersion: m[2], OSVersion: m[3], QuartoVersion: "1.4.557",
+			Repo: "docker.io/posit/connect-content",
+		})
+		entry, err := def.GenerateImageEntry()
+		r.NoError(err, tag)
+		if def.Repo == LegacyContentRepo {
+			kept++
+			r.Equal(LegacyContentRepo+":"+tag, entry.Name, tag)
+			continue
+		}
+		moved++
+		_, newTag, _ := strings.Cut(entry.Name, ":")
+		r.True(published[newTag], "%s -> %s is not a published tag", tag, entry.Name)
+		// the paths and versions in the entry belong to the image that is used
+		r.Equal("/opt/R/"+def.RVersion+"/bin/R", entry.R.Installations[0].Path, tag)
+		r.Equal("/opt/python/"+def.PyVersion+"/bin/python3", entry.Python.Installations[0].Path, tag)
+		r.Equal("/opt/quarto/bin/quarto", entry.Quarto.Installations[0].Path, tag)
+	}
+	r.Equal(len(oldTags), moved+kept)
+	// 8 Ubuntu 22.04 pairs, each published as ubuntu2204 and jammy, move; the rest stay (R before 4.2, Ubuntu 18.04)
+	r.Equal(16, moved)
+	r.Equal(len(oldTags)-16, kept)
+}
+
+func readLines(t *testing.T, path string) []string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var out []string
+	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		if l != "" {
+			out = append(out, l)
+		}
+	}
+	return out
 }
