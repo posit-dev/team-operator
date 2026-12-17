@@ -467,7 +467,7 @@ func TestPackageManagerReconciler_EnvVars(t *testing.T) {
 }
 
 // TestPackageManagerReconciler_DefaultCommand verifies that when Spec.Command/Spec.Args
-// are unset, the rendered rspm container falls back to the the image entrypoint, so
+// are unset, the rendered rspm container the rendered rspm container uses the image's own entrypoint, so
 // upgrading the operator doesn't change the behavior of existing deployments.
 func TestPackageManagerReconciler_DefaultCommand(t *testing.T) {
 	ctx := context.Background()

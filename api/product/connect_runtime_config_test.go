@@ -165,10 +165,11 @@ func TestEveryLegacyContentProTagResolves(t *testing.T) {
 	for _, tag := range oldTags {
 		m := re.FindStringSubmatch(tag)
 		r.NotNil(m, tag)
-		def := MapLegacyRuntime(ConnectRuntimeImageDefinition{
+		def, recognised := MapLegacyRuntime(ConnectRuntimeImageDefinition{
 			RVersion: m[1], PyVersion: m[2], OSVersion: m[3], QuartoVersion: "1.4.557",
 			Repo: "docker.io/posit/connect-content",
 		})
+		r.True(recognised, tag)
 		entry, err := def.GenerateImageEntry()
 		r.NoError(err, tag)
 		if def.Repo == LegacyContentRepo {
@@ -196,6 +197,22 @@ var quartoLayout = map[string]string{
 	"1.8.27":  "/opt/quarto/1.8.27/bin/quarto",
 	"1.10.18": "/opt/quarto/bin/quarto",
 	"1.11.9":  "/opt/quarto/bin/quarto",
+}
+
+func TestMapLegacyRuntimeReportsUnknownPairs(t *testing.T) {
+	r := require.New(t)
+	unknown := ConnectRuntimeImageDefinition{RVersion: "4.4.9", PyVersion: "3.12.99", OSVersion: "ubuntu2204", Repo: "docker.io/posit/connect-content"}
+	got, ok := MapLegacyRuntime(unknown)
+	r.False(ok)
+	r.Equal(unknown, got, "an unknown pair is returned unchanged")
+
+	// a pair that already names a published image, and pairs on other systems, are fine
+	_, ok = MapLegacyRuntime(ConnectRuntimeImageDefinition{RVersion: "4.4.3", PyVersion: "3.12.15", OSVersion: "ubuntu2204"})
+	r.True(ok)
+	_, ok = MapLegacyRuntime(ConnectRuntimeImageDefinition{RVersion: "4.6.2", PyVersion: "3.15.3", OSVersion: "ubuntu2404"})
+	r.True(ok)
+	_, ok = MapLegacyRuntime(ConnectRuntimeImageDefinition{RVersion: "4.1.3", PyVersion: "3.10.11", OSVersion: "jammy"})
+	r.True(ok)
 }
 
 func readLines(t *testing.T, path string) []string {

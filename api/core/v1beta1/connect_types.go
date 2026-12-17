@@ -52,6 +52,14 @@ type ConnectRuntimeImageSpec struct {
 
 // ToProductDefinition converts a CRD spec to the internal product type
 func (s *ConnectRuntimeImageSpec) ToProductDefinition() product.ConnectRuntimeImageDefinition {
+	def, _ := s.ResolveProductDefinition()
+	return def
+}
+
+// ResolveProductDefinition is ToProductDefinition that also reports whether the legacy runtime mapping
+// recognised the R and Python pair (see product.MapLegacyRuntime). It is false only for an Ubuntu 22.04 pair on
+// the default repository that matches no published image.
+func (s *ConnectRuntimeImageSpec) ResolveProductDefinition() (product.ConnectRuntimeImageDefinition, bool) {
 	repo := s.Repo
 	useDefault := repo == ""
 	if useDefault {
@@ -60,9 +68,21 @@ func (s *ConnectRuntimeImageSpec) ToProductDefinition() product.ConnectRuntimeIm
 	def := s.toDefinition(repo)
 	if useDefault {
 		// the old default repository is going away: move the pairs it published to their closest new image
-		def = product.MapLegacyRuntime(def)
+		return product.MapLegacyRuntime(def)
 	}
-	return def
+	return def, true
+}
+
+// UnrecognisedRuntimeImages lists the additional runtime images ("R<r> Python<py> <os>") whose pair the legacy
+// mapping did not recognise and that therefore probably name an image tag that does not exist.
+func (c *Connect) UnrecognisedRuntimeImages() []string {
+	var out []string
+	for _, img := range c.Spec.AdditionalRuntimeImages {
+		if _, ok := img.ResolveProductDefinition(); !ok {
+			out = append(out, fmt.Sprintf("R%s Python%s %s", img.RVersion, img.PyVersion, img.OSVersion))
+		}
+	}
+	return out
 }
 
 func (s *ConnectRuntimeImageSpec) toDefinition(repo string) product.ConnectRuntimeImageDefinition {
@@ -1007,7 +1027,9 @@ func (c *Connect) CreateSessionVolumeFactory(ctx context.Context) *product.Multi
 // contentInitRepo is the repository of the Connect content init image.
 const contentInitRepo = "docker.io/posit/connect-content-init"
 
-// fallbackContentInitTag is used when the Connect image tag does not say which version it is.
+// fallbackContentInitTag is used when the Connect image tag does not say which version it is. Pinning it is
+// acceptable because it only applies to an image tag with no version in it (for example "ubuntu-24.04"); every
+// tag that carries a version gets the matching init image. Move it with Connect releases.
 const fallbackContentInitTag = "2026.11.1"
 
 var (

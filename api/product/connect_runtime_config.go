@@ -200,23 +200,39 @@ var legacyOnlyRuntimes = map[string]bool{
 
 var compactOS = regexp.MustCompile(`^ubuntu(\d\d)(\d\d)$`)
 
+// publishedPairs are the R and Python pairs that docker.io/posit/connect-content publishes for Ubuntu 22.04; a
+// request that already names one of them needs no mapping.
+var publishedPairs = func() map[string]bool {
+	m := map[string]bool{}
+	for _, p := range legacyRuntimeMap {
+		m[p.R+"|"+p.Py] = true
+	}
+	return m
+}()
+
 // MapLegacyRuntime is applied to runtime images that use the default repository. A pair the old repository
 // published is moved to its closest posit/connect-content image (or kept on the old repository when there is
-// none: Ubuntu 18.04 and R before 4.2). Anything else is used as given.
-func MapLegacyRuntime(d ConnectRuntimeImageDefinition) ConnectRuntimeImageDefinition {
+// none: Ubuntu 18.04 and R before 4.2). A pair that already names a published posit image is used as given.
+//
+// Contract: any other Ubuntu 22.04 pair (not in legacyRuntimeMap, legacyOnlyRuntimes or the published pairs) is
+// returned unchanged and probably names a tag that does not exist. The second result is false for exactly that
+// case so the caller can warn; it is true for everything else.
+func MapLegacyRuntime(d ConnectRuntimeImageDefinition) (ConnectRuntimeImageDefinition, bool) {
 	key := d.RVersion + "|" + d.PyVersion
 	switch d.OSVersion {
 	case "ubuntu1804", "bionic":
 		d.Repo = LegacyContentRepo
-		return d
+		return d, true
 	case "ubuntu2204", "jammy", "ubuntu-22.04":
 		if legacyOnlyRuntimes[key] {
 			d.Repo = LegacyContentRepo
-			return d
+			return d, true
 		}
 		if m, ok := legacyRuntimeMap[key]; ok {
 			d.RVersion, d.PyVersion, d.QuartoVersion = m.R, m.Py, m.Quarto
+			return d, true
 		}
+		return d, publishedPairs[key]
 	}
-	return d
+	return d, true
 }

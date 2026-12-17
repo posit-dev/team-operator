@@ -601,3 +601,12 @@ func TestDefaultContentInitImage(t *testing.T) {
 	r.Equal("docker.io/posit/connect-content-init:"+fallbackContentInitTag, DefaultContentInitImage("docker.io/posit/connect:ubuntu-24.04"))
 	r.Equal("docker.io/posit/connect-content-init:"+fallbackContentInitTag, DefaultContentInitImage(""))
 }
+
+func TestUnrecognisedRuntimeImages(t *testing.T) {
+	c := &Connect{Spec: ConnectSpec{AdditionalRuntimeImages: []ConnectRuntimeImageSpec{
+		{RVersion: "4.4.1", PyVersion: "3.12.4", OSVersion: "ubuntu2204", QuartoVersion: "1.4.557"},
+		{RVersion: "4.4.9", PyVersion: "3.12.99", OSVersion: "ubuntu2204", QuartoVersion: "1.4.557"},
+		{RVersion: "4.4.9", PyVersion: "3.12.99", OSVersion: "ubuntu2204", QuartoVersion: "1.4.557", Repo: "example.com/x"},
+	}}}
+	require.Equal(t, []string{"R4.4.9 Python3.12.99 ubuntu2204"}, c.UnrecognisedRuntimeImages())
+}
