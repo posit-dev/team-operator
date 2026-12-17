@@ -230,6 +230,12 @@ func (r *FlightdeckReconciler) reconcileFlightdeckResources(
 			Value: fd.Spec.SiteName,
 		},
 		{
+			Name: "NAMESPACE",
+			ValueFrom: &corev1.EnvVarSource{
+				FieldRef: &corev1.ObjectFieldSelector{FieldPath: "metadata.namespace"},
+			},
+		},
+		{
 			Name:  "SHOW_CONFIG",
 			Value: showConfigValue,
 		},

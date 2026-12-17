@@ -423,7 +423,9 @@ func (w *Workbench) CreateSessionVolumeFactory(cfg *WorkbenchConfig) *product.Vo
 	}
 
 	vols["home-dir-volume"] = w.homeDirVolumeDef()
-	vols["server-shared-storage-volume"] = w.serverSharedStorageVolumeDef()
+	if w.loadBalancingEnabled() {
+		vols["server-shared-storage-volume"] = w.serverSharedStorageVolumeDef()
+	}
 	vols["etc-cover-volume"] = w.etcCoverVolumeDef()
 	vols["login-volume"] = w.loginVolumeDef()
 
@@ -588,6 +590,11 @@ func (w *Workbench) homeDirVolumeDef() *product.VolumeDef {
 			{MountPath: "/home"},
 		},
 	}
+}
+
+// loadBalancingEnabled returns true when rserver load balancing, and so the shared-storage volume, is on.
+func (w *Workbench) loadBalancingEnabled() bool {
+	return w.Spec.Config.RServer != nil && w.Spec.Config.RServer.LoadBalancingEnabled == 1
 }
 
 func (w *Workbench) serverSharedStorageVolumeDef() *product.VolumeDef {
@@ -783,7 +790,9 @@ func (w *Workbench) CreateVolumeFactory(cfg *WorkbenchConfig) *product.VolumeFac
 	// home dir volume (conditional)
 	if w.Spec.Volume != nil {
 		vols["home-dir-volume"] = w.homeDirVolumeDef()
-		vols["server-shared-storage-volume"] = w.serverSharedStorageVolumeDef()
+		if w.loadBalancingEnabled() {
+			vols["server-shared-storage-volume"] = w.serverSharedStorageVolumeDef()
+		}
 	}
 
 	// Auth login page HTML volume (conditional)

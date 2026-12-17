@@ -662,6 +662,49 @@ func (c *Connect) CreateSecretVolumeFactory(cfg *ConnectConfig) *product.SecretV
 			},
 		}
 
+		if cfg.Server != nil && cfg.Server.EmailProvider == "SMTP" {
+			vols["smtp-volume"] = &product.VolumeDef{
+				Env: []corev1.EnvVar{
+					{
+						Name: "CONNECT_SMTP_PASSWORD",
+						ValueFrom: &corev1.EnvVarSource{
+							SecretKeyRef: &corev1.SecretKeySelector{
+								LocalObjectReference: corev1.LocalObjectReference{Name: c.Spec.Secret.VaultName},
+								Key:                  "pub-smtp-password",
+							},
+						},
+					},
+					{
+						Name: "CONNECT_SMTP_USER",
+						ValueFrom: &corev1.EnvVarSource{
+							SecretKeyRef: &corev1.SecretKeySelector{
+								LocalObjectReference: corev1.LocalObjectReference{Name: c.Spec.Secret.VaultName},
+								Key:                  "pub-smtp-user",
+							},
+						},
+					},
+					{
+						Name: "CONNECT_SMTP_HOST",
+						ValueFrom: &corev1.EnvVarSource{
+							SecretKeyRef: &corev1.SecretKeySelector{
+								LocalObjectReference: corev1.LocalObjectReference{Name: c.Spec.Secret.VaultName},
+								Key:                  "pub-smtp-host",
+							},
+						},
+					},
+					{
+						Name: "CONNECT_SMTP_PORT",
+						ValueFrom: &corev1.EnvVarSource{
+							SecretKeyRef: &corev1.SecretKeySelector{
+								LocalObjectReference: corev1.LocalObjectReference{Name: c.Spec.Secret.VaultName},
+								Key:                  "pub-smtp-port",
+							},
+						},
+					},
+				},
+			}
+		}
+
 		if c.Spec.Auth.Type == AuthTypeOidc {
 			vols["client-secret-volume"] = &product.VolumeDef{
 				Source: &corev1.VolumeSource{

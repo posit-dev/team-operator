@@ -333,6 +333,9 @@ type InternalConnectSpec struct {
 
 	Volume *product.VolumeSpec `json:"volume,omitempty"`
 
+	// AdditionalVolumes represents additional VolumeSpec's that can be defined for Connect
+	AdditionalVolumes []product.VolumeSpec `json:"additionalVolumes,omitempty"`
+
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
 
 	// TopologySpreadConstraints controls how Connect pods are spread across topology domains
@@ -483,6 +486,13 @@ type InternalWorkbenchSpec struct {
 	// +optional
 	Teardown *bool `json:"teardown,omitempty"`
 
+	// LoadBalancingEnabled controls Workbench load balancing with shared storage. Defaults to true.
+	// Setting to false turns off load balancing in Workbench and stops the operator from provisioning
+	// the shared-storage volume. A shared-storage volume that already exists is not deleted.
+	// +kubebuilder:default=true
+	// +optional
+	LoadBalancingEnabled *bool `json:"loadBalancingEnabled,omitempty"`
+
 	Databricks map[string]DatabricksConfig `json:"databricks,omitempty"`
 
 	Snowflake SnowflakeConfig `json:"snowflake,omitempty"`
@@ -542,6 +552,20 @@ type InternalWorkbenchSpec struct {
 	Image string `json:"image,omitempty"`
 
 	ImagePullPolicy corev1.PullPolicy `json:"imagePullPolicy,omitempty"`
+
+	// RSessionWhich sets rsession-which in rserver.conf: the R executable Workbench uses by default
+	// (e.g. "/opt/R/4.4.1/bin/R"). If empty, Workbench picks its own default.
+	// See: https://docs.posit.co/ide/server-pro/admin/r/configuring_default.html
+	// +optional
+	RSessionWhich string `json:"rsessionWhich,omitempty"`
+
+	// SessionTimeoutKillHours is the session-timeout-kill-hours value for every IDE that supports it
+	// (RStudio Pro, VS Code and Positron Pro). It applies only where the IDE's own value is unset;
+	// the per-IDE value always wins. For RStudio, the per-IDE value is session-timeout-kill-hours
+	// in additionalSessionConfigs["rsession.conf"]. Jupyter has no matching setting.
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	SessionTimeoutKillHours int `json:"sessionTimeoutKillHours,omitempty"`
 
 	// DefaultSessionImage is the default Workbench session image. It may carry an optional "::Label" suffix
 	// (e.g. "registry.io/image:tag::Friendly Name") that Workbench shows in the New Session image picker.
@@ -846,7 +870,8 @@ type VSCodeConfig struct {
 	Exe     string `json:"exe,omitempty"`
 	Args    string `json:"args,omitempty"`
 
-	//+kubebuilder:default=1
+	// SessionTimeoutKillHours is the VS Code session timeout. If unset, the Workbench-wide
+	// sessionTimeoutKillHours applies, and if that is unset too, the default is 1.
 	SessionTimeoutKillHours int `json:"sessionTimeoutKillHours,omitempty"`
 }
 

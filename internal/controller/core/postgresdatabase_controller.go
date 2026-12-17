@@ -412,6 +412,18 @@ func (r *PostgresDatabaseReconciler) ensureDatabaseExistsWithAccess(ctx context.
 	return nil
 }
 
+// alignSpecDBHost reports whether the spec db url points at the same server as the main db url.
+// A spec url without a port (the site controller builds it from the hostname only) inherits the main db url's port.
+func alignSpecDBHost(specDbUrl, mainDBURL *url.URL) bool {
+	if specDbUrl.Hostname() != mainDBURL.Hostname() {
+		return false
+	}
+	if specDbUrl.Port() == "" {
+		specDbUrl.Host = mainDBURL.Host
+	}
+	return specDbUrl.Host == mainDBURL.Host
+}
+
 // loadValidatedDatabaseURLs will parse the mainDB and specDB URLs and return them. It grabs information from (1) the PostgresDatabase
 // object, (2) the configured mainDatabaseSecret, (3) the configured mainDatabaseUrl, and (4) an optional secret vault
 func (r *PostgresDatabaseReconciler) loadValidatedDatabaseURLs(ctx context.Context, pgd *positcov1beta1.PostgresDatabase, req ctrl.Request, secret positcov1beta1.SecretConfig, key string) (*url.URL, *url.URL, error) {
@@ -445,7 +457,7 @@ func (r *PostgresDatabaseReconciler) loadValidatedDatabaseURLs(ctx context.Conte
 
 	specDbUrl.RawQuery = specDbQueryParams.Encode()
 
-	if specDbUrl.Host != mainDBURL.Host {
+	if !alignSpecDBHost(specDbUrl, mainDBURL) {
 		l.Info("mismatched db host", "main-db", mainDBURL.Host, "spec-db", specDbUrl.Host)
 		return nil, nil, errPostgresDatabaseMismatchedDBHost
 	}

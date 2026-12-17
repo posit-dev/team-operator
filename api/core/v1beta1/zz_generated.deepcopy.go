@@ -1283,6 +1283,13 @@ func (in *InternalConnectSpec) DeepCopyInto(out *InternalConnectSpec) {
 		*out = new(product.VolumeSpec)
 		(*in).DeepCopyInto(*out)
 	}
+	if in.AdditionalVolumes != nil {
+		in, out := &in.AdditionalVolumes, &out.AdditionalVolumes
+		*out = make([]product.VolumeSpec, len(*in))
+		for i := range *in {
+			(*in)[i].DeepCopyInto(&(*out)[i])
+		}
+	}
 	if in.NodeSelector != nil {
 		in, out := &in.NodeSelector, &out.NodeSelector
 		*out = make(map[string]string, len(*in))
@@ -1590,6 +1597,11 @@ func (in *InternalWorkbenchSpec) DeepCopyInto(out *InternalWorkbenchSpec) {
 	}
 	if in.Teardown != nil {
 		in, out := &in.Teardown, &out.Teardown
+		*out = new(bool)
+		**out = **in
+	}
+	if in.LoadBalancingEnabled != nil {
+		in, out := &in.LoadBalancingEnabled, &out.LoadBalancingEnabled
 		*out = new(bool)
 		**out = **in
 	}

@@ -217,6 +217,7 @@ func (r *SiteReconciler) reconcileResources(ctx context.Context, req ctrl.Reques
 	}
 
 	workbenchEnabled := checkBool(site.Spec.Workbench.Enabled, true)
+	workbenchLoadBalancing := checkBool(site.Spec.Workbench.LoadBalancingEnabled, true)
 	workbenchTeardown := checkBool(site.Spec.Workbench.Teardown, false)
 	if workbenchTeardown && workbenchEnabled {
 		l.Info("workbench.teardown is set but workbench.enabled is not false; teardown has no effect until enabled=false")
@@ -269,10 +270,12 @@ func (r *SiteReconciler) reconcileResources(ctx context.Context, req ctrl.Reques
 				}
 
 				// Provision shared storage volume for workbench load balancing
-				workbenchSharedStorageVolumeName := fmt.Sprintf("%s-workbench-shared-storage", site.Name)
-				// Note: provisionFsxVolume uses the volume name as the storage class name
-				if err := r.provisionFsxVolume(ctx, site, workbenchSharedStorageVolumeName, "workbench-shared-storage", workbenchSharedStorageVolumeSize); err != nil {
-					return ctrl.Result{}, err
+				if workbenchLoadBalancing {
+					workbenchSharedStorageVolumeName := fmt.Sprintf("%s-workbench-shared-storage", site.Name)
+					// Note: provisionFsxVolume uses the volume name as the storage class name
+					if err := r.provisionFsxVolume(ctx, site, workbenchSharedStorageVolumeName, "workbench-shared-storage", workbenchSharedStorageVolumeSize); err != nil {
+						return ctrl.Result{}, err
+					}
 				}
 			}
 
@@ -310,10 +313,12 @@ func (r *SiteReconciler) reconcileResources(ctx context.Context, req ctrl.Reques
 				}
 
 				// Provision shared storage volume for workbench load balancing
-				workbenchSharedStorageVolumeName := fmt.Sprintf("%s-workbench-shared-storage", site.Name)
-				workbenchSharedStorageClassName := fmt.Sprintf("%s-nfs", workbenchSharedStorageVolumeName)
-				if err := r.provisionNfsVolume(ctx, site, workbenchSharedStorageVolumeName, "workbench-shared-storage", workbenchSharedStorageClassName, workbenchSharedStorageVolumeSize); err != nil {
-					return ctrl.Result{}, err
+				if workbenchLoadBalancing {
+					workbenchSharedStorageVolumeName := fmt.Sprintf("%s-workbench-shared-storage", site.Name)
+					workbenchSharedStorageClassName := fmt.Sprintf("%s-nfs", workbenchSharedStorageVolumeName)
+					if err := r.provisionNfsVolume(ctx, site, workbenchSharedStorageVolumeName, "workbench-shared-storage", workbenchSharedStorageClassName, workbenchSharedStorageVolumeSize); err != nil {
+						return ctrl.Result{}, err
+					}
 				}
 			}
 
@@ -391,6 +396,11 @@ func (r *SiteReconciler) reconcileResources(ctx context.Context, req ctrl.Reques
 	workbenchAdditionalVolumes := append([]product.VolumeSpec{}, additionalVolumes...)
 	workbenchAdditionalVolumes = append(workbenchAdditionalVolumes, site.Spec.Workbench.AdditionalVolumes...)
 
+	// CONNECT ADDITIONAL VOLUMES
+	// Merge connect-specific additional volumes with shared directory volumes
+	connectAdditionalVolumes := append([]product.VolumeSpec{}, additionalVolumes...)
+	connectAdditionalVolumes = append(connectAdditionalVolumes, site.Spec.Connect.AdditionalVolumes...)
+
 	// CONNECT
 	if connectEnabled {
 		// Connect is enabled - reconcile normally
@@ -402,7 +412,7 @@ func (r *SiteReconciler) reconcileResources(ctx context.Context, req ctrl.Reques
 			sslMode,
 			connectVolumeName,
 			connectStorageClassName,
-			additionalVolumes,
+			connectAdditionalVolumes,
 			packageManagerRepoUrl,
 			connectUrl,
 		); err != nil {
