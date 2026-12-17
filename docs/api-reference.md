@@ -760,6 +760,7 @@ These types are used within the Site CRD for product configuration.
 | `.teardown` | `*bool` | When `true` and `enabled` is `false`, destroys all Connect resources including database, secrets, and PVC. Re-enabling after teardown starts fresh with an empty database. Defaults to `false`. |
 | `.license` | `LicenseSpec` | License configuration |
 | `.volume` | `*VolumeSpec` | Data volume |
+| `.additionalVolumes` | `[]VolumeSpec` | Additional volumes mounted into Connect, together with the `sharedDirectory` volume |
 | `.nodeSelector` | `map[string]string` | Node selector |
 | `.topologySpreadConstraints` | `[]TopologySpreadConstraint` | Spread Connect pods across topology domains. Empty or unset renders no constraints. See the [Topology Spread Constraints guide](guides/topology-spread.md) |
 | `.auth` | `AuthSpec` | Authentication configuration |

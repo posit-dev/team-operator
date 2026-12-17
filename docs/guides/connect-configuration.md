@@ -559,14 +559,14 @@ images:
 
 **Custom Runtime Images:** To add custom runtime images, modify the Connect CR directly (advanced use case) or use the Connect admin interface after deployment.
 
-### Additional Volumes for Sessions
+### Additional Volumes
 
-Mount additional volumes into session pods:
+Mount additional volumes into Connect and its content. These are added to the `sharedDirectory` volume, if you set one:
 
 ```yaml
 spec:
   connect:
-    # Site-level additional volumes (applied to main Connect and sessions)
+    # Additional volumes (applied to main Connect and sessions)
     additionalVolumes:
       - pvcName: shared-datasets
         mountPath: /mnt/datasets
@@ -776,6 +776,8 @@ SMTP credentials must be stored in your secret backend with these keys:
 | `pub-smtp-password` | SMTP password |
 
 For AWS Secrets Manager, these keys are automatically mapped to the `<site>-connect-smtp` Kubernetes secret.
+
+For `secret.type: kubernetes`, Connect reads these keys directly from the site secret named in `spec.secret.vaultName`.
 
 ### Email Configuration Notes
 
