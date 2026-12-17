@@ -1115,6 +1115,8 @@ func TestSiteWorkbenchLoadBalancing(t *testing.T) {
 			assert.Equal(t, 1, rserver.LoadBalancingEnabled)
 			assert.Equal(t, "/mnt/shared-storage", rserver.ServerSharedStoragePath)
 			assert.True(t, hasPV(t, cli, sharedPVName(siteName)))
+			_, found := getWorkbench(t, cli, "posit-team", siteName).CreateVolumeFactory(&v1beta1.WorkbenchConfig{}).Vols["server-shared-storage-volume"]
+			assert.True(t, found)
 		})
 
 		t.Run(name+"_disabled", func(t *testing.T) {
@@ -1135,6 +1137,34 @@ func TestSiteWorkbenchLoadBalancing(t *testing.T) {
 			assert.True(t, hasPV(t, cli, siteName+"-workbench"))
 		})
 	}
+}
+
+func TestSiteWorkbenchLoadBalancingOffDropsSharedStorageReferences(t *testing.T) {
+	siteName := "lb-off-refs"
+	site := defaultSite(siteName)
+	site.Spec.Workbench.LoadBalancingEnabled = ptr.To(false)
+	site.Spec.Workbench.AuditedJobs = &v1beta1.AuditedJobsConfig{
+		Enabled:     ptr.To(1),
+		StoragePath: "/mnt/shared-storage/audited-jobs",
+	}
+
+	cli, _, err := runFakeSiteReconciler(t, "posit-team", siteName, site)
+	require.NoError(t, err)
+
+	wb := getWorkbench(t, cli, "posit-team", siteName)
+	assert.Empty(t, wb.Spec.Config.RServer.AuditedJobsStoragePath)
+	assert.Equal(t, ptr.To(1), wb.Spec.Config.RServer.AuditedJobs)
+
+	for _, vf := range []*product.VolumeFactory{wb.CreateVolumeFactory(&wb.Spec.Config), wb.CreateSessionVolumeFactory(&wb.Spec.Config)} {
+		_, found := vf.Vols["server-shared-storage-volume"]
+		assert.False(t, found)
+	}
+
+	// a path outside the shared-storage mount is kept
+	site.Spec.Workbench.AuditedJobs.StoragePath = "/var/lib/audit"
+	cli, _, err = runFakeSiteReconciler(t, "posit-team", siteName, site)
+	require.NoError(t, err)
+	assert.Equal(t, "/var/lib/audit", getWorkbench(t, cli, "posit-team", siteName).Spec.Config.RServer.AuditedJobsStoragePath)
 }
 
 func TestSiteWorkbenchAdminGroupsDefault(t *testing.T) {

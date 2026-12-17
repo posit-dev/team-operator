@@ -67,7 +67,7 @@ func (r *SiteReconciler) reconcileWorkbench(
 	sharedStoragePath := ""
 	if checkBool(site.Spec.Workbench.LoadBalancingEnabled, true) {
 		loadBalancingEnabled = 1
-		sharedStoragePath = "/mnt/shared-storage"
+		sharedStoragePath = sharedStorageMountPath
 	}
 
 	threadPoolSize := 16
@@ -469,7 +469,8 @@ func (r *SiteReconciler) reconcileWorkbench(
 		if aj.Enabled != nil {
 			targetWorkbench.Spec.Config.RServer.AuditedJobs = aj.Enabled
 		}
-		if aj.StoragePath != "" {
+		// Without load balancing there is no shared-storage mount, so Workbench keeps its default path.
+		if aj.StoragePath != "" && (loadBalancingEnabled == 1 || !isUnderSharedStorage(aj.StoragePath)) {
 			targetWorkbench.Spec.Config.RServer.AuditedJobsStoragePath = aj.StoragePath
 		}
 		if aj.PrivateKeyPath != "" {
@@ -577,6 +578,13 @@ func getResourceProfileKeys(resourceProfiles map[string]*v1beta1.WorkbenchLaunch
 }
 
 // resourceProfileAccessMatchAll is the launcher.kubernetes.profiles.conf section that applies to every user
+const sharedStorageMountPath = "/mnt/shared-storage"
+
+// isUnderSharedStorage reports whether path is the shared-storage mount or inside it.
+func isUnderSharedStorage(path string) bool {
+	return path == sharedStorageMountPath || strings.HasPrefix(path, sharedStorageMountPath+"/")
+}
+
 const resourceProfileAccessMatchAll = "*"
 
 // Size limits on resourceProfileAccess. These mirror the MaxLength and MaxItems markers on
