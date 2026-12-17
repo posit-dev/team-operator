@@ -497,6 +497,7 @@ func (r *SiteReconciler) reconcileWorkbench(
 	targetWorkbench.Spec.SCIM = site.Spec.Workbench.SCIM
 
 	// Propagate session label controller config (nil = feature disabled for this site)
+	targetWorkbench.Spec.Probes = site.Spec.Workbench.Probes
 	targetWorkbench.Spec.SessionLabels = site.Spec.Workbench.SessionLabels
 
 	// if volumeSource.type is set, then force volume creation for Workbench

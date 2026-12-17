@@ -25,6 +25,11 @@ const MaxLoginPageHtmlSize = 64 * 1024
 
 // WorkbenchSpec defines the desired state of Workbench
 type WorkbenchSpec struct {
+	// Probes configures the startup, readiness and liveness probes of the Workbench server container. Each is
+	// merged over the operator's default: fields that are set win, the rest keep the default.
+	// +optional
+	Probes *ProbesSpec `json:"probes,omitempty"`
+
 	// Suspended indicates Workbench should not run serving resources (Deployment, Service, Ingress)
 	// but should preserve data resources (PVC, database, secrets). Set by the Site controller.
 	// +optional
@@ -155,6 +160,7 @@ type WorkbenchSpec struct {
 	SessionLabels *SessionLabelsConfig `json:"sessionLabels,omitempty"`
 
 	// ReadinessProbePath overrides the HTTP path used by the Workbench readiness probe.
+	// Superseded by probes.readiness.httpGet.path, which wins when both are set; kept so existing Sites keep working.
 	// Defaults to "/health-check" when unset. The probe is unauthenticated; any override
 	// must point to an endpoint that does not require auth and returns a 2xx-3xx status,
 	// otherwise the pod will never become ready. Must start with "/".

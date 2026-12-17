@@ -895,6 +895,10 @@ func (r *WorkbenchReconciler) ensureDeployedService(ctx context.Context, req ctr
 
 	chronicleFactory := product.CreateChronicleWorkbenchVolumeFactory(w, chronicleSeededEnv)
 
+	warnProbes(l, w.Spec.Probes)
+	startupProbe, readinessProbe, livenessProbe := resolveProbes(w.Spec.Probes, workbenchReadinessProbePath(w),
+		httpProbe(workbenchReadinessProbePath(w), 3, defaultReadinessProbeTimeoutSeconds, defaultReadinessProbePeriodSeconds, 3), nil)
+
 	deployment := &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      w.ComponentName(),
@@ -975,21 +979,10 @@ func (r *WorkbenchReconciler) ensureDeployedService(ctx context.Context, req ctr
 									r.buildLoadBalancerVolumeMounts(w),
 									r.buildSCIMTokenVolumeMounts(w, scimTokenSecretName),
 								),
-								Resources: ptr.Deref(w.Spec.Resources, workbenchDefaultResources),
-								ReadinessProbe: &corev1.Probe{
-									ProbeHandler: corev1.ProbeHandler{
-										HTTPGet: &corev1.HTTPGetAction{
-											Path: workbenchReadinessProbePath(w),
-											Port: intstr.IntOrString{Type: intstr.String, StrVal: "http"},
-										},
-									},
-									InitialDelaySeconds:           3,
-									TimeoutSeconds:                defaultReadinessProbeTimeoutSeconds,
-									PeriodSeconds:                 defaultReadinessProbePeriodSeconds,
-									SuccessThreshold:              1,
-									FailureThreshold:              3,
-									TerminationGracePeriodSeconds: nil,
-								},
+								Resources:      ptr.Deref(w.Spec.Resources, workbenchDefaultResources),
+								StartupProbe:   startupProbe,
+								ReadinessProbe: readinessProbe,
+								LivenessProbe:  livenessProbe,
 							},
 						},
 						chronicleFactory.Sidecars(),

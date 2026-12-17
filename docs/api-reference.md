@@ -832,6 +832,18 @@ These types are used within the Site CRD for product configuration.
 
 ---
 
+### ProbesSpec
+
+`probes` on `spec.workbench`, `spec.connect` and `spec.packageManager` of the Site, and on the Workbench, Connect and PackageManager resources.
+
+| Field | Type | Description |
+|---|---|---|
+| `startup` | Kubernetes Probe | Startup probe. Not set by default. Merged over: HTTP GET on the product's health endpoint and `http` port, period 10, failureThreshold 60 |
+| `readiness` | Kubernetes Probe | Readiness probe. Merged over the operator's existing default |
+| `liveness` | Kubernetes Probe | Liveness probe. Not set by default for Workbench and Connect; Package Manager keeps its existing one. Merged over: delay 30, period 10, timeout 5, failureThreshold 6 |
+
+A field that is set wins; a field left out keeps the default. `experimentalFeatures.readinessProbePath` is superseded by `probes.readiness.httpGet.path`. See the Probes section of each product guide.
+
 ## Labels Applied by the Operator
 
 The Team Operator applies the following labels to managed resources:

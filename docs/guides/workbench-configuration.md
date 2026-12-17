@@ -938,6 +938,7 @@ spec:
       # Chronicle sidecar API key injection
       chronicleSidecarProductApiKeyEnabled: true
 
+      # Superseded by probes.readiness.httpGet.path (see "Probes"); still works.
       # Override the readiness-probe HTTP path (default: /health-check).
       # The probe is unauthenticated, so the override must point to an
       # endpoint that does not require auth and returns 2xx-3xx; otherwise
@@ -957,6 +958,33 @@ spec:
       workbenchApiAdminEnabled: 1
       workbenchApiSuperAdminEnabled: 1
 ```
+
+## Probes
+
+`spec.workbench.probes` sets the startup, readiness and liveness probes of the Workbench server container. Each one is a standard Kubernetes probe that is **merged over the operator's default**: a field you set wins, a field you leave out keeps the default. The handler defaults to an HTTP GET on `/health-check` and the container's `http` port, so a probe can be as short as `periodSeconds: 10`. Setting `exec`, `tcpSocket` or `grpc` replaces the default handler. A number of 0 means "not set" (a probe cannot be given an `initialDelaySeconds` of 0 when the default is higher).
+
+```yaml
+spec:
+  workbench:
+    probes:
+      startup:               # off unless set; default when set: period 10, failureThreshold 60 (about 10 minutes)
+        failureThreshold: 90
+      readiness:
+        timeoutSeconds: 5
+        failureThreshold: 6
+      liveness:              # off unless set; default when set: delay 30, period 10, timeout 5, failureThreshold 6
+        periodSeconds: 20
+```
+
+| Probe | Default |
+|---|---|
+| readiness | `initialDelaySeconds: 3`, `periodSeconds: 5`, `timeoutSeconds: 3`, `failureThreshold: 3` (unchanged from earlier releases) |
+| liveness | not set. When you set it: delay 30, period 10, timeout 5, failureThreshold 6 |
+| startup | not set. A startup probe that never succeeds restarts the container, so it is opt-in: a product that is running but never reports healthy (for example Workbench without a valid license answers 500 on `/health-check`) would otherwise be restarted every ten minutes instead of just staying not ready. |
+
+Set `startup` when you set `liveness`. Without it a slow start can be killed by the liveness probe; the operator logs a warning when liveness is set without startup. A startup probe also lets readiness stay strict, because readiness and liveness only start once it has succeeded.
+
+`experimentalFeatures.readinessProbePath` still works but is superseded: `probes.readiness.httpGet.path` wins when both are set. The startup and liveness probes use the same path.
 
 ---
 

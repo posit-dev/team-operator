@@ -888,6 +888,30 @@ posit.team/site: <site-name>
 posit.team/component: package-manager
 ```
 
+## Probes
+
+`spec.packageManager.probes` sets the startup, readiness and liveness probes of the Package Manager server container. Each one is a standard Kubernetes probe that is **merged over the operator's default**: a field you set wins, a field you leave out keeps the default. The handler defaults to an HTTP GET on `/__ping__` and the container's `http` port, so a probe can be as short as `periodSeconds: 10`. Setting `exec`, `tcpSocket` or `grpc` replaces the default handler. A number of 0 means "not set". See the [Workbench guide](workbench-configuration.md#probes) for the full explanation.
+
+```yaml
+spec:
+  packageManager:
+    probes:
+      startup:
+        failureThreshold: 90   # off unless set; when set, defaults to period 10 and failureThreshold 60
+      readiness:
+        timeoutSeconds: 5
+      liveness:
+        periodSeconds: 20
+```
+
+| Probe | Default |
+|---|---|
+| readiness | `initialDelaySeconds: 3`, `periodSeconds: 5`, `timeoutSeconds: 3`, `failureThreshold: 2` |
+| liveness | the existing probe: `initialDelaySeconds: 10`, `periodSeconds: 5`, `timeoutSeconds: 2`, `failureThreshold: 10`; fields you set override it |
+| startup | not set (opt-in; a startup probe that never succeeds restarts the container) |
+
+Set `startup` when you set `liveness`; the operator logs a warning otherwise.
+
 ## Related Documentation
 
 - [Site Management Guide](product-team-site-management.md) - Complete Site configuration reference

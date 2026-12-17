@@ -493,6 +493,11 @@ func (r *PackageManagerReconciler) ensureDeployedService(ctx context.Context, re
 
 	secretVolumeFactory := pm.CreateSecretVolumeFactory()
 
+	warnProbes(l, pm.Spec.Probes)
+	startupProbe, readinessProbe, livenessProbe := resolveProbes(pm.Spec.Probes, "/__ping__",
+		httpProbe("/__ping__", 3, defaultReadinessProbeTimeoutSeconds, defaultReadinessProbePeriodSeconds, 2),
+		httpProbe("/__ping__", 10, 2, 5, 10))
+
 	deployment := &v1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      pm.ComponentName(),
@@ -575,35 +580,10 @@ func (r *PackageManagerReconciler) ensureDeployedService(ctx context.Context, re
 								}(),
 								secretVolumeFactory.VolumeMounts(),
 							),
-							Resources: ptr.Deref(pm.Spec.Resources, packageManagerDefaultResources),
-							ReadinessProbe: &corev1.Probe{
-								ProbeHandler: corev1.ProbeHandler{
-									HTTPGet: &corev1.HTTPGetAction{
-										Path: "/__ping__",
-										Port: intstr.IntOrString{Type: intstr.String, StrVal: "http"},
-									},
-								},
-								InitialDelaySeconds:           3,
-								TimeoutSeconds:                defaultReadinessProbeTimeoutSeconds,
-								PeriodSeconds:                 defaultReadinessProbePeriodSeconds,
-								SuccessThreshold:              1,
-								FailureThreshold:              2,
-								TerminationGracePeriodSeconds: nil,
-							},
-							LivenessProbe: &corev1.Probe{
-								ProbeHandler: corev1.ProbeHandler{
-									HTTPGet: &corev1.HTTPGetAction{
-										Path: "/__ping__",
-										Port: intstr.IntOrString{Type: intstr.String, StrVal: "http"},
-									},
-								},
-								InitialDelaySeconds:           10,
-								TimeoutSeconds:                2,
-								PeriodSeconds:                 5,
-								SuccessThreshold:              1,
-								FailureThreshold:              10,
-								TerminationGracePeriodSeconds: nil,
-							},
+							Resources:      ptr.Deref(pm.Spec.Resources, packageManagerDefaultResources),
+							StartupProbe:   startupProbe,
+							ReadinessProbe: readinessProbe,
+							LivenessProbe:  livenessProbe,
 						},
 					},
 					),

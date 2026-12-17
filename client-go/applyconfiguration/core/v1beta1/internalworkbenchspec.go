@@ -14,6 +14,7 @@ import (
 // InternalWorkbenchSpecApplyConfiguration represents a declarative configuration of the InternalWorkbenchSpec type for use
 // with apply.
 type InternalWorkbenchSpecApplyConfiguration struct {
+	Probes                        *ProbesSpecApplyConfiguration                            `json:"probes,omitempty"`
 	Enabled                       *bool                                                    `json:"enabled,omitempty"`
 	Teardown                      *bool                                                    `json:"teardown,omitempty"`
 	Databricks                    map[string]DatabricksConfigApplyConfiguration            `json:"databricks,omitempty"`
@@ -60,6 +61,14 @@ type InternalWorkbenchSpecApplyConfiguration struct {
 // apply.
 func InternalWorkbenchSpec() *InternalWorkbenchSpecApplyConfiguration {
 	return &InternalWorkbenchSpecApplyConfiguration{}
+}
+
+// WithProbes sets the Probes field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Probes field is set to the value of the last call.
+func (b *InternalWorkbenchSpecApplyConfiguration) WithProbes(value *ProbesSpecApplyConfiguration) *InternalWorkbenchSpecApplyConfiguration {
+	b.Probes = value
+	return b
 }
 
 // WithEnabled sets the Enabled field in the declarative configuration to the given value

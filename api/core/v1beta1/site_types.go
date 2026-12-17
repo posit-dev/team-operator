@@ -202,6 +202,15 @@ type FeatureEnablerConfig struct {
 }
 
 type InternalPackageManagerSpec struct {
+	// Probes configures the startup, readiness and liveness probes of the Package Manager server container. Each is
+	// merged over the operator's default: fields that are set win, the rest keep the default.
+	// The Site CRD leaves this schemaless to stay under the 256 KiB client-side apply limit; the field is validated
+	// when it is copied to the product resource.
+	// +kubebuilder:validation:Schemaless
+	// +kubebuilder:pruning:PreserveUnknownFields
+	// +optional
+	Probes *ProbesSpec `json:"probes,omitempty"`
+
 	// Enabled controls whether Package Manager is running. Defaults to true.
 	// Setting to false suspends Package Manager: stops pods and removes ingress/service,
 	// but preserves PVC, database, and secrets so data is retained.
@@ -296,6 +305,15 @@ type InternalPackageManagerSpec struct {
 }
 
 type InternalConnectSpec struct {
+	// Probes configures the startup, readiness and liveness probes of the Connect server container. Each is
+	// merged over the operator's default: fields that are set win, the rest keep the default.
+	// The Site CRD leaves this schemaless to stay under the 256 KiB client-side apply limit; the field is validated
+	// when it is copied to the product resource.
+	// +kubebuilder:validation:Schemaless
+	// +kubebuilder:pruning:PreserveUnknownFields
+	// +optional
+	Probes *ProbesSpec `json:"probes,omitempty"`
+
 	// Enabled controls whether Connect is running. Defaults to true.
 	// Setting to false suspends Connect: stops pods and removes ingress/service,
 	// but preserves PVC, database, and secrets so data is retained.
@@ -441,6 +459,15 @@ type InternalConnectExperimentalFeatures struct {
 }
 
 type InternalWorkbenchSpec struct {
+	// Probes configures the startup, readiness and liveness probes of the Workbench server container. Each is
+	// merged over the operator's default: fields that are set win, the rest keep the default.
+	// The Site CRD leaves this schemaless to stay under the 256 KiB client-side apply limit; the field is validated
+	// when it is copied to the product resource.
+	// +kubebuilder:validation:Schemaless
+	// +kubebuilder:pruning:PreserveUnknownFields
+	// +optional
+	Probes *ProbesSpec `json:"probes,omitempty"`
+
 	// Enabled controls whether Workbench is running. Defaults to true.
 	// Setting to false suspends Workbench: stops pods and removes ingress/service,
 	// but preserves PVC, database, and secrets so data is retained.
@@ -639,6 +666,7 @@ type InternalWorkbenchExperimentalFeatures struct {
 	WwwThreadPoolSize *int `json:"wwwThreadPoolSize,omitempty"`
 
 	// ReadinessProbePath overrides the HTTP path used by the Workbench readiness probe.
+	// Superseded by probes.readiness.httpGet.path, which wins when both are set; kept so existing Sites keep working.
 	// Defaults to "/health-check". The probe is unauthenticated; any override must point to
 	// an endpoint that does not require auth and returns a 2xx-3xx status, otherwise the pod
 	// will never become ready. Must start with "/".
