@@ -18,6 +18,7 @@ type InternalConnectSpecApplyConfiguration struct {
 	Teardown                  *bool                                                  `json:"teardown,omitempty"`
 	License                   *product.LicenseSpec                                   `json:"license,omitempty"`
 	Volume                    *product.VolumeSpec                                    `json:"volume,omitempty"`
+	AdditionalVolumes         []product.VolumeSpec                                   `json:"additionalVolumes,omitempty"`
 	NodeSelector              map[string]string                                      `json:"nodeSelector,omitempty"`
 	TopologySpreadConstraints []v1.TopologySpreadConstraint                          `json:"topologySpreadConstraints,omitempty"`
 	Resources                 *v1.ResourceRequirements                               `json:"resources,omitempty"`
@@ -87,6 +88,16 @@ func (b *InternalConnectSpecApplyConfiguration) WithLicense(value product.Licens
 // If called multiple times, the Volume field is set to the value of the last call.
 func (b *InternalConnectSpecApplyConfiguration) WithVolume(value product.VolumeSpec) *InternalConnectSpecApplyConfiguration {
 	b.Volume = &value
+	return b
+}
+
+// WithAdditionalVolumes adds the given value to the AdditionalVolumes field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, values provided by each call will be appended to the AdditionalVolumes field.
+func (b *InternalConnectSpecApplyConfiguration) WithAdditionalVolumes(values ...product.VolumeSpec) *InternalConnectSpecApplyConfiguration {
+	for i := range values {
+		b.AdditionalVolumes = append(b.AdditionalVolumes, values[i])
+	}
 	return b
 }
 
