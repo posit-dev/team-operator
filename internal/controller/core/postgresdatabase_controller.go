@@ -414,6 +414,8 @@ func (r *PostgresDatabaseReconciler) ensureDatabaseExistsWithAccess(ctx context.
 
 // alignSpecDBHost reports whether the spec db url points at the same server as the main db url.
 // A spec url without a port (the site controller builds it from the hostname only) inherits the main db url's port.
+// The reverse is not symmetric: a spec url with an explicit port that the main db url lacks is a mismatch,
+// because the port was chosen deliberately and we do not assume it equals the main db's default.
 func alignSpecDBHost(specDbUrl, mainDBURL *url.URL) bool {
 	if specDbUrl.Hostname() != mainDBURL.Hostname() {
 		return false
