@@ -784,6 +784,7 @@ These types are used within the Site CRD for product configuration.
 |-------|------|-------------|
 | `.enabled` | `*bool` | Controls whether Workbench is running (default: `true`). Setting to `false` suspends Workbench: stops pods and removes ingress/service, but preserves PVC, database, and secrets. |
 | `.teardown` | `*bool` | Permanently destroys all Workbench resources including database and PVC. Only takes effect when `enabled` is `false` (default: `false`). |
+| `.loadBalancingEnabled` | `*bool` | Turns Workbench load balancing on or off (default: `true`). Setting to `false` turns off load balancing in Workbench and stops the operator from creating the `<site>-workbench-shared-storage` volume. Workbench also stops mounting the shared-storage volume, and an `auditedJobs.storagePath` under `/mnt/shared-storage` is ignored so Workbench keeps its default path. A shared-storage volume that already exists is not deleted. |
 | `.databricks` | `map[string]DatabricksConfig` | Databricks configurations |
 | `.snowflake` | `SnowflakeConfig` | Snowflake configuration |
 | `.license` | `LicenseSpec` | License configuration |

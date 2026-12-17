@@ -1593,6 +1593,11 @@ func (in *InternalWorkbenchSpec) DeepCopyInto(out *InternalWorkbenchSpec) {
 		*out = new(bool)
 		**out = **in
 	}
+	if in.LoadBalancingEnabled != nil {
+		in, out := &in.LoadBalancingEnabled, &out.LoadBalancingEnabled
+		*out = new(bool)
+		**out = **in
+	}
 	if in.Databricks != nil {
 		in, out := &in.Databricks, &out.Databricks
 		*out = make(map[string]DatabricksConfig, len(*in))

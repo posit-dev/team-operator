@@ -353,6 +353,11 @@ spec:
     # See the Workbench Configuration Guide for details.
     enabled: true
 
+    # Turn Workbench load balancing on or off (default: true).
+    # When false, the operator does not create the shared-storage volume
+    # (<site>-workbench-shared-storage). A volume that already exists is not deleted.
+    loadBalancingEnabled: true
+
     image: "ghcr.io/posit-dev/workbench:jammy-2024.12.0"
     imagePullPolicy: IfNotPresent
     replicas: 1

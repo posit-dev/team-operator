@@ -63,6 +63,14 @@ func (r *SiteReconciler) reconcileWorkbench(
 		adminSuperuserGroup = strings.Join(site.Spec.Workbench.AdminSuperuserGroups, ",")
 	}
 
+	lbEnabled := checkBool(site.Spec.Workbench.LoadBalancingEnabled, true)
+	lbEnabledInt := 0
+	sharedStoragePath := ""
+	if lbEnabled {
+		lbEnabledInt = 1
+		sharedStoragePath = sharedStorageMountPath
+	}
+
 	threadPoolSize := 16
 	// The Workbench team suggested launcher-sessions-proxy-timeout-seconds=2 is a better
 	// default for Kubernetes environments. Set as the managed default; a Site can still
@@ -162,8 +170,8 @@ func (r *SiteReconciler) reconcileWorkbench(
 						LabsEnabled:      1,
 					},
 					RServer: &v1beta1.WorkbenchRServerConfig{
-						LoadBalancingEnabled:                   1,
-						ServerSharedStoragePath:                "/mnt/shared-storage",
+						LoadBalancingEnabled:                   lbEnabledInt,
+						ServerSharedStoragePath:                sharedStoragePath,
 						ServerHealthCheckEnabled:               1,
 						AuthPamSessionsEnabled:                 1,
 						AdminEnabled:                           1,
@@ -462,7 +470,8 @@ func (r *SiteReconciler) reconcileWorkbench(
 		if aj.Enabled != nil {
 			targetWorkbench.Spec.Config.RServer.AuditedJobs = aj.Enabled
 		}
-		if aj.StoragePath != "" {
+		// Without load balancing there is no shared-storage mount, so Workbench keeps its default path.
+		if aj.StoragePath != "" && (lbEnabled || !isUnderSharedStorage(aj.StoragePath)) {
 			targetWorkbench.Spec.Config.RServer.AuditedJobsStoragePath = aj.StoragePath
 		}
 		if aj.PrivateKeyPath != "" {
@@ -567,6 +576,13 @@ func getResourceProfileKeys(resourceProfiles map[string]*v1beta1.WorkbenchLaunch
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+const sharedStorageMountPath = "/mnt/shared-storage"
+
+// isUnderSharedStorage reports whether path is the shared-storage mount or inside it.
+func isUnderSharedStorage(path string) bool {
+	return path == sharedStorageMountPath || strings.HasPrefix(path, sharedStorageMountPath+"/")
 }
 
 // resourceProfileAccessMatchAll is the launcher.kubernetes.profiles.conf section that applies to every user

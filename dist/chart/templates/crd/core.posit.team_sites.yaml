@@ -3078,6 +3078,13 @@ spec:
                       type:
                         type: string
                     type: object
+                  loadBalancingEnabled:
+                    default: true
+                    description: |-
+                      LoadBalancingEnabled controls Workbench load balancing with shared storage. Defaults to true.
+                      Setting to false turns off load balancing in Workbench and stops the operator from provisioning
+                      the shared-storage volume. A shared-storage volume that already exists is not deleted.
+                    type: boolean
                   nodeSelector:
                     additionalProperties:
                       type: string
