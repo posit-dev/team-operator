@@ -550,8 +550,9 @@ type InternalWorkbenchSpec struct {
 	RSessionWhich string `json:"rsessionWhich,omitempty"`
 
 	// SessionTimeoutKillHours is the session-timeout-kill-hours value for every IDE that supports it
-	// (VS Code and Positron Pro). It applies only where the IDE's own sessionTimeoutKillHours is unset;
-	// the per-IDE value always wins.
+	// (RStudio Pro, VS Code and Positron Pro). It applies only where the IDE's own value is unset;
+	// the per-IDE value always wins. For RStudio, the per-IDE value is session-timeout-kill-hours
+	// in additionalSessionConfigs["rsession.conf"]. Jupyter has no matching setting.
 	// +optional
 	// +kubebuilder:validation:Minimum=0
 	SessionTimeoutKillHours int `json:"sessionTimeoutKillHours,omitempty"`

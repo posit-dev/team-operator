@@ -654,6 +654,8 @@ spec:
                             type: string
                           session-save-action-default:
                             type: string
+                          session-timeout-kill-hours:
+                            type: integer
                         type: object
                       workbench_nss.conf:
                         properties:

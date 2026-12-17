@@ -390,6 +390,7 @@ type WorkbenchRSessionConfig struct {
 	// SessionFirstProjectTemplatePath must be configured in the "project template," but _is_ a per-session-image setting
 	SessionFirstProjectTemplatePath string            `json:"session-first-project-template-path,omitempty"`
 	SessionSaveActionDefault        SessionSaveAction `json:"session-save-action-default,omitempty"`
+	SessionTimeoutKillHours         int               `json:"session-timeout-kill-hours,omitempty"`
 }
 
 type SessionSaveAction string

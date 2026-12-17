@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -226,7 +227,8 @@ func (r *SiteReconciler) reconcileWorkbench(
 								v1beta1.SiteSubDomain,
 							)
 						}(),
-						CopilotEnabled: 1,
+						CopilotEnabled:          1,
+						SessionTimeoutKillHours: rstudioSessionTimeoutKillHours(site.Spec.Workbench),
 					},
 					// TODO: configure the expected package manager repositories...?
 					Repos: &v1beta1.WorkbenchRepoConfig{
@@ -588,6 +590,17 @@ func positronSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) int {
 	}
 	return w.SessionTimeoutKillHours
 }
+
+// rstudioSessionTimeoutKillHours returns the Workbench-wide value, unless rsession.conf in additionalSessionConfigs
+// already sets session-timeout-kill-hours, which is the RStudio per-IDE value and wins.
+func rstudioSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) int {
+	if rsessionKillHoursPattern.MatchString(w.AdditionalSessionConfigs["rsession.conf"]) {
+		return 0
+	}
+	return w.SessionTimeoutKillHours
+}
+
+var rsessionKillHoursPattern = regexp.MustCompile(`(?m)^\s*session-timeout-kill-hours\s*=`)
 
 // packageManagerServerUrl returns the Package Manager server URL (scheme and host, no repository path) for
 // posit-package-manager-url. A Site-level packageManagerUrl override is a repository URL, so only its scheme

@@ -551,7 +551,7 @@ When Package Manager is enabled, the operator sets `posit-package-manager-url` i
 
 ### Session Timeout for All IDEs
 
-Set `sessionTimeoutKillHours` on the Workbench spec to use one session timeout for every IDE that supports it (VS Code and Positron Pro). It applies only where the IDE's own value is unset. A per-IDE value always wins.
+Set `sessionTimeoutKillHours` on the Workbench spec to use one session timeout for every IDE that supports it (RStudio Pro, VS Code and Positron Pro). It applies only where the IDE's own value is unset. A per-IDE value always wins.
 
 ```yaml
 spec:
@@ -561,7 +561,9 @@ spec:
       sessionTimeoutKillHours: 24  # Positron keeps 24; VS Code uses 8
 ```
 
-If neither value is set, VS Code uses 1 hour and Positron uses the Workbench default. RStudio and Jupyter have no matching setting, so they are not affected.
+For RStudio, the per-IDE value is `session-timeout-kill-hours` in `additionalSessionConfigs` for `rsession.conf`. If you set it there, the operator does not write its own.
+
+If no value is set, VS Code uses 1 hour, and RStudio and Positron use the Workbench default. Jupyter has no matching setting (it uses `session-cull-minutes` and `session-shutdown-minutes`, which you can set under `jupyterConfig`), so it is not affected.
 
 ### RStudio IDE
 

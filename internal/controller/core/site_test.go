@@ -391,6 +391,36 @@ func TestSiteReconciler_SessionTimeoutKillHours(t *testing.T) {
 	}
 }
 
+func TestSiteReconciler_RStudioSessionTimeoutKillHours(t *testing.T) {
+	siteNamespace := "posit-team"
+	tests := []struct {
+		name   string
+		site   int
+		extra  string
+		wantRS int
+	}{
+		{"unset", 0, "", 0},
+		{"site_fills_rstudio", 8, "", 8},
+		{"per_ide_in_additional_config_wins", 8, "[Settings]\nsession-timeout-kill-hours=2\n", 0},
+		{"unrelated_additional_config", 8, "session-timeout-minutes=30\n", 8},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			site := defaultSite("rstudio-timeout-" + strings.ReplaceAll(tt.name, "_", "-"))
+			site.Spec.Workbench.SessionTimeoutKillHours = tt.site
+			if tt.extra != "" {
+				site.Spec.Workbench.AdditionalSessionConfigs = map[string]string{"rsession.conf": tt.extra}
+			}
+
+			cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
+			require.NoError(t, err)
+
+			wb := getWorkbench(t, cli, siteNamespace, site.Name)
+			assert.Equal(t, tt.wantRS, wb.Spec.Config.RSession.SessionTimeoutKillHours)
+		})
+	}
+}
+
 func TestSiteReconciler_SessionEnvVars(t *testing.T) {
 	siteName := "session-env-vars"
 	siteNamespace := "posit-team"
