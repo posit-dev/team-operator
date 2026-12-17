@@ -182,12 +182,20 @@ func TestEveryLegacyContentProTagResolves(t *testing.T) {
 		// the paths and versions in the entry belong to the image that is used
 		r.Equal("/opt/R/"+def.RVersion+"/bin/R", entry.R.Installations[0].Path, tag)
 		r.Equal("/opt/python/"+def.PyVersion+"/bin/python3", entry.Python.Installations[0].Path, tag)
-		r.Equal("/opt/quarto/bin/quarto", entry.Quarto.Installations[0].Path, tag)
+		r.Equal(quartoLayout[def.QuartoVersion], entry.Quarto.Installations[0].Path, tag)
 	}
 	r.Equal(len(oldTags), moved+kept)
 	// 8 Ubuntu 22.04 pairs, each published as ubuntu2204 and jammy, move; the rest stay (R before 4.2, Ubuntu 18.04)
 	r.Equal(16, moved)
 	r.Equal(len(oldTags)-16, kept)
+}
+
+// Where each Quarto version sits in the posit/connect-content images the mapping can produce, read by running
+// each image (2026-12-16): 1.8.27 is versioned, 1.10.18 and 1.11.9 are not.
+var quartoLayout = map[string]string{
+	"1.8.27":  "/opt/quarto/1.8.27/bin/quarto",
+	"1.10.18": "/opt/quarto/bin/quarto",
+	"1.11.9":  "/opt/quarto/bin/quarto",
 }
 
 func readLines(t *testing.T, path string) []string {

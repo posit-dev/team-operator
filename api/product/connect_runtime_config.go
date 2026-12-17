@@ -3,6 +3,7 @@ package product
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/pkg/errors"
@@ -144,13 +145,27 @@ func (r *ConnectRuntimeImageDefinition) defaultTag() string {
 	return fmt.Sprintf("r%s-py%s-%s", r.RVersion, r.PyVersion, r.OSVersion)
 }
 
-// quartoPath is where the image has Quarto: /opt/quarto/<version>/bin/quarto in the old content-pro images,
-// /opt/quarto/bin/quarto in docker.io/posit/connect-content.
+// quartoPath is where the image has Quarto. The old content-pro images and the older docker.io/posit/connect-content
+// images (Quarto before 1.10, checked on 1.8.27) keep it at /opt/quarto/<version>/bin/quarto; newer
+// connect-content images (checked on 1.10.18 and 1.11.9) keep it at /opt/quarto/bin/quarto.
 func (r *ConnectRuntimeImageDefinition) quartoPath() string {
-	if isPositContentRepo(r.Repo) {
+	if isPositContentRepo(r.Repo) && quartoMinor(r.QuartoVersion) >= 10 {
 		return "/opt/quarto/bin/quarto"
 	}
 	return fmt.Sprintf("/opt/quarto/%s/bin/quarto", r.QuartoVersion)
+}
+
+// quartoMinor is the minor number of a Quarto version such as 1.10.18; 0 when it cannot be read.
+func quartoMinor(v string) int {
+	parts := strings.Split(v, ".")
+	if len(parts) < 2 {
+		return 0
+	}
+	n, err := strconv.Atoi(parts[1])
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 // LegacyContentRepo is the old default runtime image repository. It stops being published at the end of 2026.
