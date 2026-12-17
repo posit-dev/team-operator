@@ -1133,6 +1133,8 @@ func TestSiteWorkbenchLoadBalancing(t *testing.T) {
 			assert.Equal(t, 0, rserver.LoadBalancingEnabled)
 			assert.Empty(t, rserver.ServerSharedStoragePath)
 			assert.False(t, hasPV(t, cli, sharedPVName(siteName)))
+			_, found := getWorkbench(t, cli, "posit-team", siteName).CreateVolumeFactory(&v1beta1.WorkbenchConfig{}).Vols["server-shared-storage-volume"]
+			assert.False(t, found)
 			// other workbench volumes are still provisioned
 			assert.True(t, hasPV(t, cli, siteName+"-workbench"))
 		})

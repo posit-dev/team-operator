@@ -63,10 +63,11 @@ func (r *SiteReconciler) reconcileWorkbench(
 		adminSuperuserGroup = strings.Join(site.Spec.Workbench.AdminSuperuserGroups, ",")
 	}
 
-	loadBalancingEnabled := 0
+	lbEnabled := checkBool(site.Spec.Workbench.LoadBalancingEnabled, true)
+	lbEnabledInt := 0
 	sharedStoragePath := ""
-	if checkBool(site.Spec.Workbench.LoadBalancingEnabled, true) {
-		loadBalancingEnabled = 1
+	if lbEnabled {
+		lbEnabledInt = 1
 		sharedStoragePath = sharedStorageMountPath
 	}
 
@@ -169,7 +170,7 @@ func (r *SiteReconciler) reconcileWorkbench(
 						LabsEnabled:      1,
 					},
 					RServer: &v1beta1.WorkbenchRServerConfig{
-						LoadBalancingEnabled:                   loadBalancingEnabled,
+						LoadBalancingEnabled:                   lbEnabledInt,
 						ServerSharedStoragePath:                sharedStoragePath,
 						ServerHealthCheckEnabled:               1,
 						AuthPamSessionsEnabled:                 1,
@@ -470,7 +471,7 @@ func (r *SiteReconciler) reconcileWorkbench(
 			targetWorkbench.Spec.Config.RServer.AuditedJobs = aj.Enabled
 		}
 		// Without load balancing there is no shared-storage mount, so Workbench keeps its default path.
-		if aj.StoragePath != "" && (loadBalancingEnabled == 1 || !isUnderSharedStorage(aj.StoragePath)) {
+		if aj.StoragePath != "" && (lbEnabled || !isUnderSharedStorage(aj.StoragePath)) {
 			targetWorkbench.Spec.Config.RServer.AuditedJobsStoragePath = aj.StoragePath
 		}
 		if aj.PrivateKeyPath != "" {
@@ -577,7 +578,6 @@ func getResourceProfileKeys(resourceProfiles map[string]*v1beta1.WorkbenchLaunch
 	return keys
 }
 
-// resourceProfileAccessMatchAll is the launcher.kubernetes.profiles.conf section that applies to every user
 const sharedStorageMountPath = "/mnt/shared-storage"
 
 // isUnderSharedStorage reports whether path is the shared-storage mount or inside it.
@@ -585,6 +585,7 @@ func isUnderSharedStorage(path string) bool {
 	return path == sharedStorageMountPath || strings.HasPrefix(path, sharedStorageMountPath+"/")
 }
 
+// resourceProfileAccessMatchAll is the launcher.kubernetes.profiles.conf section that applies to every user
 const resourceProfileAccessMatchAll = "*"
 
 // Size limits on resourceProfileAccess. These mirror the MaxLength and MaxItems markers on
