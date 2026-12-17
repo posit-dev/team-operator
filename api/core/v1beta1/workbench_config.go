@@ -890,6 +890,13 @@ func (w *WorkbenchConfig) GenerateConfigmap() (map[string]string, error) {
 
 	if countInitializedFields(w.WorkbenchProfilesConfig) != 0 {
 		for k, v := range w.WorkbenchProfilesConfig.GenerateConfigMap() {
+			// Keep content that additionalConfigs put in the same file, after the generated sections
+			if additionalContent, ok := m[k]; ok && additionalContent != "" {
+				if !strings.HasSuffix(v, "\n") {
+					v += "\n"
+				}
+				v += additionalContent
+			}
 			m[k] = v
 		}
 	}
