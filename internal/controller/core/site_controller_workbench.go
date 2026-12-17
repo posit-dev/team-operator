@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -592,13 +593,13 @@ func positronSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) int {
 	return w.SessionTimeoutKillHours
 }
 
-// rstudioSessionTimeoutKillHours returns nil, so the key is left out of rsession.conf, when there is no
+// rstudioSessionTimeoutKillHours returns "", so the key is left out of rsession.conf, when there is no
 // Workbench-wide value or when additionalSessionConfigs already sets the key (the RStudio per-IDE value).
-func rstudioSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) *int {
+func rstudioSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) string {
 	if w.SessionTimeoutKillHours <= 0 || additionalConfigSetsKey(w.AdditionalSessionConfigs, "rsession.conf", "session-timeout-kill-hours") {
-		return nil
+		return ""
 	}
-	return ptr.To(w.SessionTimeoutKillHours)
+	return strconv.Itoa(w.SessionTimeoutKillHours)
 }
 
 // additionalConfigSetsKey reports whether the user-provided content for file in configs already sets key.

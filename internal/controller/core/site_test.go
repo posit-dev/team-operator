@@ -397,12 +397,12 @@ func TestSiteReconciler_RStudioSessionTimeoutKillHours(t *testing.T) {
 		name   string
 		site   int
 		extra  string
-		wantRS int
+		wantRS string
 	}{
-		{"unset", 0, "", 0},
-		{"site_fills_rstudio", 8, "", 8},
-		{"per_ide_in_additional_config_wins", 8, "[Settings]\nsession-timeout-kill-hours=2\n", 0},
-		{"unrelated_additional_config", 8, "session-timeout-minutes=30\n", 8},
+		{"unset", 0, "", ""},
+		{"site_fills_rstudio", 8, "", "8"},
+		{"per_ide_in_additional_config_wins", 8, "[Settings]\nsession-timeout-kill-hours=2\n", ""},
+		{"unrelated_additional_config", 8, "session-timeout-minutes=30\n", "8"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -416,13 +416,11 @@ func TestSiteReconciler_RStudioSessionTimeoutKillHours(t *testing.T) {
 			require.NoError(t, err)
 
 			wb := getWorkbench(t, cli, siteNamespace, site.Name)
-			assert.Equal(t, tt.wantRS, ptr.Deref(wb.Spec.Config.RSession.SessionTimeoutKillHours, 0))
+			assert.Equal(t, tt.wantRS, wb.Spec.Config.RSession.SessionTimeoutKillHours)
 
 			rendered := wb.Spec.Config.WorkbenchSessionIniConfig.GenerateConfigMap()["rsession.conf"]
 			wantLines := 1
-			if tt.extra != "" {
-				wantLines = 1 // the user's own line only
-			} else if tt.wantRS == 0 {
+			if tt.extra == "" && tt.wantRS == "" {
 				wantLines = 0
 			}
 			assert.Equal(t, wantLines, strings.Count(rendered, "session-timeout-kill-hours="), rendered)
