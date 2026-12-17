@@ -3250,6 +3250,12 @@ spec:
                           More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
                         type: object
                     type: object
+                  rsessionWhich:
+                    description: |-
+                      RSessionWhich sets rsession-which in rserver.conf: the R executable Workbench uses by default
+                      (e.g. "/opt/R/4.4.1/bin/R"). If empty, Workbench picks its own default.
+                      See: https://docs.posit.co/ide/server-pro/admin/r/configuring_default.html
+                    type: string
                   scim:
                     description: |-
                       SCIM configures SCIM user provisioning for Workbench.
@@ -3329,6 +3335,14 @@ spec:
                           Default: "_"
                         type: string
                     type: object
+                  sessionTimeoutKillHours:
+                    description: |-
+                      SessionTimeoutKillHours is the session-timeout-kill-hours value for every IDE that supports it
+                      (RStudio Pro, VS Code and Positron Pro). It applies only where the IDE's own value is unset;
+                      the per-IDE value always wins. For RStudio, the per-IDE value is session-timeout-kill-hours
+                      in additionalSessionConfigs["rsession.conf"]. Jupyter has no matching setting.
+                    minimum: 0
+                    type: integer
                   sessionTolerations:
                     description: SessionTolerations are tolerations applied only to
                       session pods (not the main workbench server)
@@ -3660,7 +3674,9 @@ spec:
                       exe:
                         type: string
                       sessionTimeoutKillHours:
-                        default: 1
+                        description: |-
+                          SessionTimeoutKillHours is the VS Code session timeout. If unset, the Workbench-wide
+                          sessionTimeoutKillHours applies, and if that is unset too, the default is 1.
                         type: integer
                     type: object
                   vsCodeExtensions:

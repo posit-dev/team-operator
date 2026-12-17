@@ -390,6 +390,7 @@ type WorkbenchRSessionConfig struct {
 	// SessionFirstProjectTemplatePath must be configured in the "project template," but _is_ a per-session-image setting
 	SessionFirstProjectTemplatePath string            `json:"session-first-project-template-path,omitempty"`
 	SessionSaveActionDefault        SessionSaveAction `json:"session-save-action-default,omitempty"`
+	SessionTimeoutKillHours         int               `json:"session-timeout-kill-hours,omitempty"`
 }
 
 type SessionSaveAction string
@@ -1139,6 +1140,9 @@ type WorkbenchRServerConfig struct {
 	LauncherSessionsAutoUpdate             int      `json:"launcher-sessions-auto-update,omitempty"`
 	LauncherSessionsInitContainerImageName string   `json:"launcher-sessions-init-container-image-name,omitempty"`
 	LauncherSessionsInitContainerImageTag  string   `json:"launcher-sessions-init-container-image-tag,omitempty"`
+	LauncherSessionsContainerImage         string   `json:"launcher-sessions-container-image,omitempty"`
+	PositPackageManagerUrl                 string   `json:"posit-package-manager-url,omitempty"`
+	RsessionWhich                          string   `json:"rsession-which,omitempty"`
 	LauncherPositronInitContainerEnabled   *int     `json:"launcher-positron-init-container-enabled,omitempty"`
 	LauncherPositronInitContainerImageName *string  `json:"launcher-positron-init-container-image-name,omitempty"`
 	LauncherPositronInitContainerImageTag  *string  `json:"launcher-positron-init-container-image-tag,omitempty"`

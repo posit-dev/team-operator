@@ -3,6 +3,8 @@ package core
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -68,6 +70,18 @@ func (r *SiteReconciler) reconcileWorkbench(
 	if checkBool(site.Spec.Workbench.LoadBalancingEnabled, true) {
 		loadBalancingEnabled = 1
 		sharedStoragePath = sharedStorageMountPath
+	}
+
+	connectEnabled := checkBool(site.Spec.Connect.Enabled, true)
+	connectServerUrl := "https://" + prefixDomain(
+		site.Spec.Connect.DomainPrefix,
+		getEffectiveBaseDomain(site.Spec.Connect.BaseDomain, site.Spec.Domain),
+		v1beta1.SiteSubDomain,
+	)
+
+	positPackageManagerUrl := ""
+	if checkBool(site.Spec.PackageManager.Enabled, true) {
+		positPackageManagerUrl = packageManagerServerUrl(packageManagerRepoUrl)
 	}
 
 	threadPoolSize := 16
@@ -155,7 +169,7 @@ func (r *SiteReconciler) reconcileWorkbench(
 					VsCode: &v1beta1.WorkbenchVsCodeConfig{
 						Enabled:                 1,
 						Args:                    vsCodeArgs,
-						SessionTimeoutKillHours: site.Spec.Workbench.VSCodeSettings.SessionTimeoutKillHours,
+						SessionTimeoutKillHours: vsCodeSessionTimeoutKillHours(site.Spec.Workbench),
 					},
 					Logging: &v1beta1.WorkbenchLoggingConfig{
 						All: &v1beta1.WorkbenchLoggingSection{
@@ -192,6 +206,9 @@ func (r *SiteReconciler) reconcileWorkbench(
 						LauncherSessionsAutoUpdate:             1,
 						LauncherSessionsInitContainerImageName: site.Spec.Workbench.SessionInitContainerImageName,
 						LauncherSessionsInitContainerImageTag:  site.Spec.Workbench.SessionInitContainerImageTag,
+						LauncherSessionsContainerImage:         product.StripImageLabel(defaultSessionImage),
+						PositPackageManagerUrl:                 positPackageManagerUrl,
+						RsessionWhich:                          site.Spec.Workbench.RSessionWhich,
 						LauncherPositronInitContainerEnabled:   positronInitContainerEnabled(site.Spec.Workbench.PositronSettings.Version),
 						LauncherPositronInitContainerImageName: positronInitContainerImage(site.Spec.Workbench.PositronSettings.Version),
 						LauncherPositronInitContainerImageTag:  positronInitContainerImageTag(site.Spec.Workbench.PositronSettings.Version),
@@ -217,7 +234,8 @@ func (r *SiteReconciler) reconcileWorkbench(
 								v1beta1.SiteSubDomain,
 							)
 						}(),
-						CopilotEnabled: 1,
+						CopilotEnabled:          1,
+						SessionTimeoutKillHours: rstudioSessionTimeoutKillHours(site.Spec.Workbench),
 					},
 					// TODO: configure the expected package manager repositories...?
 					Repos: &v1beta1.WorkbenchRepoConfig{
@@ -239,7 +257,7 @@ func (r *SiteReconciler) reconcileWorkbench(
 						UserDataDir:                  site.Spec.Workbench.PositronSettings.UserDataDir,
 						AllowFileDownloads:           site.Spec.Workbench.PositronSettings.AllowFileDownloads,
 						AllowFileUploads:             site.Spec.Workbench.PositronSettings.AllowFileUploads,
-						SessionTimeoutKillHours:      site.Spec.Workbench.PositronSettings.SessionTimeoutKillHours,
+						SessionTimeoutKillHours:      positronSessionTimeoutKillHours(site.Spec.Workbench),
 					},
 				},
 				WorkbenchSessionNewlineConfig: v1beta1.WorkbenchSessionNewlineConfig{
@@ -423,6 +441,12 @@ func (r *SiteReconciler) reconcileWorkbench(
 		}
 	}
 
+	if connectEnabled {
+		targetWorkbench.Spec.SessionConfig.Pod.Env = withDefaultEnvVar(
+			targetWorkbench.Spec.SessionConfig.Pod.Env, "CONNECT_SERVER", connectServerUrl,
+		)
+	}
+
 	// set user provisioning
 	if site.Spec.Workbench.CreateUsersAutomatically {
 		targetWorkbench.Spec.Config.RServer.UserProvisioningRegisterOnFirstLogin = 1
@@ -542,6 +566,59 @@ func (r *SiteReconciler) reconcileWorkbench(
 	}
 
 	return nil
+}
+
+// withDefaultEnvVar returns env with name=value appended, unless env already sets name. env is not modified.
+func withDefaultEnvVar(env []v12.EnvVar, name, value string) []v12.EnvVar {
+	for _, e := range env {
+		if e.Name == name {
+			return env
+		}
+	}
+	out := make([]v12.EnvVar, 0, len(env)+1)
+	out = append(out, env...)
+	return append(out, v12.EnvVar{Name: name, Value: value})
+}
+
+// vsCodeSessionTimeoutKillHours returns the per-IDE value if set, then the Workbench-wide value, then 1.
+func vsCodeSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) int {
+	if w.VSCodeSettings.SessionTimeoutKillHours > 0 {
+		return w.VSCodeSettings.SessionTimeoutKillHours
+	}
+	if w.SessionTimeoutKillHours > 0 {
+		return w.SessionTimeoutKillHours
+	}
+	return 1
+}
+
+// positronSessionTimeoutKillHours returns the per-IDE value if set, otherwise the Workbench-wide value.
+func positronSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) int {
+	if w.PositronSettings.SessionTimeoutKillHours > 0 {
+		return w.PositronSettings.SessionTimeoutKillHours
+	}
+	return w.SessionTimeoutKillHours
+}
+
+// rstudioSessionTimeoutKillHours returns the Workbench-wide value, unless rsession.conf in additionalSessionConfigs
+// already sets session-timeout-kill-hours, which is the RStudio per-IDE value and wins.
+func rstudioSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) int {
+	if rsessionKillHoursPattern.MatchString(w.AdditionalSessionConfigs["rsession.conf"]) {
+		return 0
+	}
+	return w.SessionTimeoutKillHours
+}
+
+var rsessionKillHoursPattern = regexp.MustCompile(`(?m)^\s*session-timeout-kill-hours\s*=`)
+
+// packageManagerServerUrl returns the Package Manager server URL (scheme and host, no repository path) for
+// posit-package-manager-url. A Site-level packageManagerUrl override is a repository URL, so only its scheme
+// and host are used.
+func packageManagerServerUrl(packageManagerRepoUrl string) string {
+	u, err := url.Parse(packageManagerRepoUrl)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
 }
 
 // defaultWorkbenchResourceProfiles are used when the Site sets no resourceProfiles. The CEL rule on

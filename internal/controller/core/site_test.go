@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/posit-dev/team-operator/api/core/v1beta1"
@@ -238,6 +239,189 @@ func TestSiteReconciler_LauncherSessionsProxyTimeout(t *testing.T) {
 	})
 }
 
+func TestSiteReconciler_ConnectServerSessionEnv(t *testing.T) {
+	siteNamespace := "posit-team"
+	envValue := func(env []corev1.EnvVar, name string) (string, int) {
+		n, v := 0, ""
+		for _, e := range env {
+			if e.Name == name {
+				n++
+				v = e.Value
+			}
+		}
+		return v, n
+	}
+
+	t.Run("injected_when_connect_enabled", func(t *testing.T) {
+		site := defaultSite("connect-server-default")
+		site.Spec.Domain = "example.com"
+		site.Spec.Connect.DomainPrefix = "connect"
+
+		cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
+		require.NoError(t, err)
+
+		wb := getWorkbench(t, cli, siteNamespace, site.Name)
+		v, n := envValue(wb.Spec.SessionConfig.Pod.Env, "CONNECT_SERVER")
+		assert.Equal(t, 1, n)
+		assert.Equal(t, "https://connect.example.com", v)
+	})
+
+	t.Run("user_value_wins", func(t *testing.T) {
+		site := defaultSite("connect-server-user")
+		site.Spec.Domain = "example.com"
+		site.Spec.Connect.DomainPrefix = "connect"
+		site.Spec.Workbench.ExperimentalFeatures = &v1beta1.InternalWorkbenchExperimentalFeatures{
+			SessionEnvVars: []corev1.EnvVar{{Name: "CONNECT_SERVER", Value: "https://custom.example.org"}},
+		}
+
+		cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
+		require.NoError(t, err)
+
+		wb := getWorkbench(t, cli, siteNamespace, site.Name)
+		v, n := envValue(wb.Spec.SessionConfig.Pod.Env, "CONNECT_SERVER")
+		assert.Equal(t, 1, n)
+		assert.Equal(t, "https://custom.example.org", v)
+	})
+
+	t.Run("absent_when_connect_disabled", func(t *testing.T) {
+		site := defaultSite("connect-server-disabled")
+		site.Spec.Connect.Enabled = ptr.To(false)
+
+		cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
+		require.NoError(t, err)
+
+		wb := getWorkbench(t, cli, siteNamespace, site.Name)
+		_, n := envValue(wb.Spec.SessionConfig.Pod.Env, "CONNECT_SERVER")
+		assert.Equal(t, 0, n)
+	})
+}
+
+func TestSiteReconciler_WorkbenchRServerSettings(t *testing.T) {
+	siteNamespace := "posit-team"
+
+	t.Run("defaults", func(t *testing.T) {
+		site := defaultSite("rserver-defaults")
+		site.Spec.Domain = "example.com"
+		site.Spec.Workbench.Image = "workbench:1.0"
+
+		cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
+		require.NoError(t, err)
+
+		wb := getWorkbench(t, cli, siteNamespace, site.Name)
+		rs := wb.Spec.Config.RServer
+		require.NotNil(t, rs)
+		assert.Equal(t, "workbench:1.0", rs.LauncherSessionsContainerImage)
+		assert.Equal(t, "https://"+site.Spec.PackageManager.DomainPrefix+".example.com", rs.PositPackageManagerUrl)
+		assert.Empty(t, rs.RsessionWhich)
+		assert.Contains(t, wb.Spec.Config.Repos.CRAN, "/cran/__linux__/jammy/latest")
+	})
+
+	t.Run("session_image_label_stripped", func(t *testing.T) {
+		site := defaultSite("rserver-image-label")
+		site.Spec.Workbench.DefaultSessionImage = "registry.io/session:1.2::Friendly Name"
+
+		cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
+		require.NoError(t, err)
+
+		wb := getWorkbench(t, cli, siteNamespace, site.Name)
+		assert.Equal(t, "registry.io/session:1.2", wb.Spec.Config.RServer.LauncherSessionsContainerImage)
+	})
+
+	t.Run("rsession_which", func(t *testing.T) {
+		site := defaultSite("rserver-rsession-which")
+		site.Spec.Workbench.RSessionWhich = "/opt/R/4.4.1/bin/R"
+
+		cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
+		require.NoError(t, err)
+
+		wb := getWorkbench(t, cli, siteNamespace, site.Name)
+		assert.Equal(t, "/opt/R/4.4.1/bin/R", wb.Spec.Config.RServer.RsessionWhich)
+	})
+
+	t.Run("package_manager_url_override_uses_server_root", func(t *testing.T) {
+		site := defaultSite("rserver-pm-override")
+		site.Spec.PackageManagerUrl = "https://pm.other.org/cran/__linux__/noble/latest"
+
+		cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
+		require.NoError(t, err)
+
+		wb := getWorkbench(t, cli, siteNamespace, site.Name)
+		assert.Equal(t, "https://pm.other.org", wb.Spec.Config.RServer.PositPackageManagerUrl)
+		assert.Equal(t, "https://pm.other.org/cran/__linux__/noble/latest", wb.Spec.Config.Repos.CRAN)
+	})
+
+	t.Run("package_manager_url_omitted_when_disabled", func(t *testing.T) {
+		site := defaultSite("rserver-pm-disabled")
+		site.Spec.PackageManager.Enabled = ptr.To(false)
+
+		cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
+		require.NoError(t, err)
+
+		wb := getWorkbench(t, cli, siteNamespace, site.Name)
+		assert.Empty(t, wb.Spec.Config.RServer.PositPackageManagerUrl)
+	})
+}
+
+func TestSiteReconciler_SessionTimeoutKillHours(t *testing.T) {
+	siteNamespace := "posit-team"
+	tests := []struct {
+		name                   string
+		site, vsCode, positron int
+		wantVsCode, wantPos    int
+	}{
+		{"nothing_set", 0, 0, 0, 1, 0},
+		{"site_fills_unset_ides", 8, 0, 0, 8, 8},
+		{"per_ide_wins", 8, 2, 3, 2, 3},
+		{"mixed", 8, 2, 0, 2, 8},
+		{"per_ide_without_site", 0, 0, 5, 1, 5},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			site := defaultSite("timeout-" + strings.ReplaceAll(tt.name, "_", "-"))
+			site.Spec.Workbench.SessionTimeoutKillHours = tt.site
+			site.Spec.Workbench.VSCodeSettings.SessionTimeoutKillHours = tt.vsCode
+			site.Spec.Workbench.PositronSettings.SessionTimeoutKillHours = tt.positron
+
+			cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
+			require.NoError(t, err)
+
+			wb := getWorkbench(t, cli, siteNamespace, site.Name)
+			assert.Equal(t, tt.wantVsCode, wb.Spec.Config.VsCode.SessionTimeoutKillHours)
+			assert.Equal(t, tt.wantPos, wb.Spec.Config.Positron.SessionTimeoutKillHours)
+		})
+	}
+}
+
+func TestSiteReconciler_RStudioSessionTimeoutKillHours(t *testing.T) {
+	siteNamespace := "posit-team"
+	tests := []struct {
+		name   string
+		site   int
+		extra  string
+		wantRS int
+	}{
+		{"unset", 0, "", 0},
+		{"site_fills_rstudio", 8, "", 8},
+		{"per_ide_in_additional_config_wins", 8, "[Settings]\nsession-timeout-kill-hours=2\n", 0},
+		{"unrelated_additional_config", 8, "session-timeout-minutes=30\n", 8},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			site := defaultSite("rstudio-timeout-" + strings.ReplaceAll(tt.name, "_", "-"))
+			site.Spec.Workbench.SessionTimeoutKillHours = tt.site
+			if tt.extra != "" {
+				site.Spec.Workbench.AdditionalSessionConfigs = map[string]string{"rsession.conf": tt.extra}
+			}
+
+			cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
+			require.NoError(t, err)
+
+			wb := getWorkbench(t, cli, siteNamespace, site.Name)
+			assert.Equal(t, tt.wantRS, wb.Spec.Config.RSession.SessionTimeoutKillHours)
+		})
+	}
+}
+
 func TestSiteReconciler_SessionEnvVars(t *testing.T) {
 	siteName := "session-env-vars"
 	siteNamespace := "posit-team"
@@ -265,15 +449,16 @@ func TestSiteReconciler_SessionEnvVars(t *testing.T) {
 
 	testWorkbench := getWorkbench(t, cli, siteNamespace, siteName)
 
-	assert.Len(t, testWorkbench.Spec.SessionConfig.Pod.Env, 1)
+	assert.Len(t, testWorkbench.Spec.SessionConfig.Pod.Env, 2)
 	assert.Equal(t, "TEST_ENV_VAR", testWorkbench.Spec.SessionConfig.Pod.Env[0].Name)
 	assert.Equal(t, "test-value", testWorkbench.Spec.SessionConfig.Pod.Env[0].Value)
+	assert.Equal(t, "CONNECT_SERVER", testWorkbench.Spec.SessionConfig.Pod.Env[1].Name)
 	assert.Contains(t, testWorkbench.Spec.Config.VsCode.Args, "--extensions-dir=/some/dir")
 	assert.Contains(t, testWorkbench.Spec.Config.VsCode.Args, "--host=0.0.0.0")
 
 	testConnect := getConnect(t, cli, siteNamespace, siteName)
 
-	assert.Len(t, testWorkbench.Spec.SessionConfig.Pod.Env, 1)
+	assert.Len(t, testWorkbench.Spec.SessionConfig.Pod.Env, 2)
 	assert.Equal(t, "CONNECT_ENV", testConnect.Spec.SessionConfig.Pod.Env[0].Name)
 	assert.Equal(t, "some-value", testConnect.Spec.SessionConfig.Pod.Env[0].Value)
 }
