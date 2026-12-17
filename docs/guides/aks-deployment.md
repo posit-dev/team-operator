@@ -305,7 +305,7 @@ spec:
   # Workbench — enabled with Azure NetApp Files for home directories
   workbench:
     enabled: true
-    image: "ghcr.io/rstudio/rstudio-workbench:ubuntu2204-2025.12.0"  # Check https://ghcr.io/rstudio/rstudio-workbench for the latest tag
+    image: "docker.io/posit/workbench:2026.11.1-ubuntu-24.04-std"  # Check https://hub.docker.com/r/posit/workbench/tags for the latest tag
     replicas: 1
     auth:
       type: password  # Change to "oidc" for SSO; see authentication-setup.md

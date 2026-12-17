@@ -304,7 +304,7 @@ func TestConnect_DefaultRuntimeYAML(t *testing.T) {
 
 	repo, _, ok := strings.Cut(parsedRuntimeYaml.Images[0].Name, ":")
 	r.True(ok)
-	r.Equal(repo, "ghcr.io/rstudio/content-pro")
+	r.Equal(repo, "docker.io/posit/connect-content")
 }
 
 func TestConnect_DefaultRuntimeYAML_WithAdditionalImages(t *testing.T) {
@@ -376,7 +376,7 @@ func TestConnect_DefaultRuntimeYAML_AdditionalImagesDefaultRepo(t *testing.T) {
 
 	// Verify it uses default repo
 	lastImage := parsedRuntimeYaml.Images[3]
-	r.Contains(lastImage.Name, "ghcr.io/rstudio/content-pro:")
+	r.Contains(lastImage.Name, "docker.io/posit/connect-content:")
 }
 
 func TestConnect_DefaultRuntimeYAML_AdditionalImageInvalid(t *testing.T) {
@@ -588,4 +588,25 @@ func TestConnect_SiteSessionSecretProviderClass(t *testing.T) {
 
 	// TODO: note that a secret like "secret://site-session//a-key" would look for "/a-key" in the secret
 	//   this is currently untested behavior, but should be courtesy of TrimPrefix
+}
+
+func TestDefaultContentInitImage(t *testing.T) {
+	r := require.New(t)
+	r.Equal("docker.io/posit/connect-content-init:2026.12.0", DefaultContentInitImage("docker.io/posit/connect:2026.12.0-ubuntu-24.04"))
+	r.Equal("docker.io/posit/connect-content-init:2026.12.0", DefaultContentInitImage("docker.io/posit/connect:2026.12.0-ubuntu-24.04-std"))
+	r.Equal("docker.io/posit/connect-content-init:2026.12.0", DefaultContentInitImage("docker.io/posit/connect:2026.12.0"))
+	r.Equal("docker.io/posit/connect-content-init:2024.06.0", DefaultContentInitImage("ghcr.io/rstudio/rstudio-connect:ubuntu2204-2024.06.0"))
+	r.Equal("docker.io/posit/connect-content-init:2026.12.0", DefaultContentInitImage("docker.io/posit/connect:2026.12.0-ubuntu-24.04@sha256:abc"))
+	// no usable version in the tag
+	r.Equal("docker.io/posit/connect-content-init:"+fallbackContentInitTag, DefaultContentInitImage("docker.io/posit/connect:ubuntu-24.04"))
+	r.Equal("docker.io/posit/connect-content-init:"+fallbackContentInitTag, DefaultContentInitImage(""))
+}
+
+func TestUnrecognisedRuntimeImages(t *testing.T) {
+	c := &Connect{Spec: ConnectSpec{AdditionalRuntimeImages: []ConnectRuntimeImageSpec{
+		{RVersion: "4.4.1", PyVersion: "3.12.4", OSVersion: "ubuntu2204", QuartoVersion: "1.4.557"},
+		{RVersion: "4.4.9", PyVersion: "3.12.99", OSVersion: "ubuntu2204", QuartoVersion: "1.4.557"},
+		{RVersion: "4.4.9", PyVersion: "3.12.99", OSVersion: "ubuntu2204", QuartoVersion: "1.4.557", Repo: "example.com/x"},
+	}}}
+	require.Equal(t, []string{"R4.4.9 Python3.12.99 ubuntu2204"}, c.UnrecognisedRuntimeImages())
 }
