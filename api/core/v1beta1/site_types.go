@@ -483,6 +483,13 @@ type InternalWorkbenchSpec struct {
 	// +optional
 	Teardown *bool `json:"teardown,omitempty"`
 
+	// LoadBalancingEnabled controls Workbench load balancing with shared storage. Defaults to true.
+	// Setting to false turns off load balancing in Workbench and stops the operator from provisioning
+	// the shared-storage volume. A shared-storage volume that already exists is not deleted.
+	// +kubebuilder:default=true
+	// +optional
+	LoadBalancingEnabled *bool `json:"loadBalancingEnabled,omitempty"`
+
 	Databricks map[string]DatabricksConfig `json:"databricks,omitempty"`
 
 	Snowflake SnowflakeConfig `json:"snowflake,omitempty"`
