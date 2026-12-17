@@ -67,6 +67,7 @@ func resolveProbes(spec *v1beta1.ProbesSpec, healthPath string, readiness, liven
 }
 
 // warnProbes logs when liveness is set without startup: a slow start can then be killed by the liveness probe.
+// spec may be nil: LivenessWithoutStartup handles a nil receiver and returns false.
 func warnProbes(l logr.Logger, spec *v1beta1.ProbesSpec) {
 	if spec.LivenessWithoutStartup() {
 		l.Info("WARNING: probes.liveness is set without probes.startup; a slow start can be restarted by the liveness probe. Set probes.startup too.")

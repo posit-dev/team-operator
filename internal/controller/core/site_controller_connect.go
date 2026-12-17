@@ -226,7 +226,7 @@ func (r *SiteReconciler) reconcileConnect(
 	}
 
 	// Propagate additional config if configured
-	targetConnect.Spec.Probes = site.Spec.Connect.Probes
+	targetConnect.Spec.Probes = site.Spec.Connect.Probes.DeepCopy()
 	targetConnect.Spec.Config.AdditionalConfig = site.Spec.Connect.AdditionalConfig
 
 	// if volumeSource.type is set, then force volume creation for Connect

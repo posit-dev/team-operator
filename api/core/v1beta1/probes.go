@@ -15,8 +15,9 @@ import (
 // product's health endpoint and the container's "http" port, so `{periodSeconds: 10, failureThreshold: 30}`
 // is a complete probe. Setting exec, tcpSocket or grpc replaces the default handler.
 //
-// A zero number means "not set" (the Kubernetes Probe type has no way to tell them apart), so a probe cannot
-// be given an initialDelaySeconds of 0 when the default is higher.
+// A zero number means "not set", so a probe cannot be given an initialDelaySeconds of 0 when the default is
+// higher. This comes from the upstream Kubernetes Probe type, whose int32 fields cannot tell 0 from unset; it is
+// a known limitation, not a bug in the merge.
 type ProbesSpec struct {
 	// Startup holds off the other probes until the container has started, so a slow start does not need
 	// loose readiness or liveness settings. Not set by default: a product that is running but never reports
@@ -75,6 +76,8 @@ func MergeProbe(def, over *corev1.Probe) *corev1.Probe {
 		if o.HTTPGet.Scheme != "" {
 			h.Scheme = o.HTTPGet.Scheme
 		}
+		// Headers replace the default list instead of merging with it. The defaults set no headers today; if they
+		// ever do, merge by header name here so a user header does not drop the operator's ones.
 		if len(o.HTTPGet.HTTPHeaders) > 0 {
 			h.HTTPHeaders = o.HTTPGet.HTTPHeaders
 		}
