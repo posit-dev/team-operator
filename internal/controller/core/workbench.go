@@ -1352,7 +1352,8 @@ const positronVolumeName = "positron-server"
 
 // pinnedPositron returns the pinned Positron image and version from the
 // launcher-positron-init-container-* rserver.conf keys, or empty strings when
-// no version is pinned.
+// no version is pinned. A user-set positron.conf `exe` doesn't suppress the
+// pin: session pods still get the pinned build too, matching the Helm chart.
 func pinnedPositron(w *positcov1beta1.Workbench) (image, version string) {
 	rs := w.Spec.Config.RServer
 	if rs == nil || ptr.Deref(rs.LauncherPositronInitContainerEnabled, 0) != 1 {

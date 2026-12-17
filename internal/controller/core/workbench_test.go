@@ -402,9 +402,10 @@ func TestWorkbenchLoadBalancingDisabled(t *testing.T) {
 	// Verify no init containers when load balancing is disabled
 	assert.Empty(t, deployment.Spec.Template.Spec.InitContainers, "Should have no init containers when load balancing is disabled")
 
-	// Verify no load-balancer-config volume exists
+	// Verify no load-balancer-config volume exists, and no Positron volume since no version is pinned
 	for _, v := range deployment.Spec.Template.Spec.Volumes {
 		assert.NotEqual(t, "load-balancer-config", v.Name, "Should not have load-balancer-config volume when load balancing is disabled")
+		assert.NotEqual(t, "positron-server", v.Name, "Should not have positron-server volume when no Positron version is pinned")
 	}
 }
 
@@ -446,6 +447,7 @@ func TestWorkbenchPositronPinServerPod(t *testing.T) {
 		Name:      "positron-server",
 		MountPath: "/usr/lib/rstudio-server/bin/positron-server/2026.12.0-353",
 	})
+	// Confirm the exe path lies under the mounted directory, so the binary is reachable.
 	assert.Contains(t, derivePositronExe("", "2026.12.0-353"), "/usr/lib/rstudio-server/bin/positron-server/2026.12.0-353/")
 
 	var found bool
