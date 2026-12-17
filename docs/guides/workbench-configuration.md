@@ -504,6 +504,31 @@ configuration is kept.
 - Upgrade the operator before applying a Site that uses `resourceProfileAccess`. An older operator's CRD doesn't know
   the field and the API server silently drops it, so no restriction is applied.
 
+### Extra Profile Sections
+
+You can add your own sections to `launcher.kubernetes.profiles.conf` with `additionalConfigs`. The operator writes the sections it generates first, then your content after them:
+
+```yaml
+spec:
+  workbench:
+    additionalConfigs:
+      launcher.kubernetes.profiles.conf: |
+        [@power-users]
+        max-cpus=16
+```
+
+### User and Group Lookup (NSS)
+
+The operator does not write `/etc/rstudio/workbench_nss.conf`. Workbench creates its own `workbench-nss.conf`, which uses the local unix socket. To override this on a `Workbench` resource, set `workbench_nss.conf` in the session config. The operator then writes and mounts the file with the address you give:
+
+```yaml
+spec:
+  config:
+      workbench-session-ini-config:
+        workbench_nss.conf:
+          server-address: unix:/var/run/rstudio-server/rstudio-rserver/user-service.socket
+```
+
 ### Request Ratios
 
 Control the ratio of requests to limits for session pods:
