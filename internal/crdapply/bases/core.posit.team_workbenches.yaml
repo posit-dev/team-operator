@@ -634,7 +634,10 @@ spec:
                           session-save-action-default:
                             type: string
                           session-timeout-kill-hours:
-                            type: integer
+                            description: |-
+                              SessionTimeoutKillHours is a string so an unset value is left out of rsession.conf (the session config
+                              renderer writes every int field, including 0). The value is hours and may be fractional.
+                            type: string
                         type: object
                       workbench_nss.conf:
                         properties:

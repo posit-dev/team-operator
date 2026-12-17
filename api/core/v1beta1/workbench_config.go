@@ -390,7 +390,9 @@ type WorkbenchRSessionConfig struct {
 	// SessionFirstProjectTemplatePath must be configured in the "project template," but _is_ a per-session-image setting
 	SessionFirstProjectTemplatePath string            `json:"session-first-project-template-path,omitempty"`
 	SessionSaveActionDefault        SessionSaveAction `json:"session-save-action-default,omitempty"`
-	SessionTimeoutKillHours         int               `json:"session-timeout-kill-hours,omitempty"`
+	// SessionTimeoutKillHours is a string so an unset value is left out of rsession.conf (the session config
+	// renderer writes every int field, including 0). The value is hours and may be fractional.
+	SessionTimeoutKillHours string `json:"session-timeout-kill-hours,omitempty"`
 }
 
 type SessionSaveAction string
