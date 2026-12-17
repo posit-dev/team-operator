@@ -543,6 +543,21 @@ type InternalWorkbenchSpec struct {
 
 	ImagePullPolicy corev1.PullPolicy `json:"imagePullPolicy,omitempty"`
 
+	// RSessionWhich sets rsession-which in rserver.conf: the R executable Workbench uses by default
+	// (e.g. "/opt/R/4.4.1/bin/R"). If empty, Workbench picks its own default.
+	// See: https://docs.posit.co/ide/server-pro/admin/r/configuring_default.html
+	// +optional
+	RSessionWhich string `json:"rsessionWhich,omitempty"`
+
+	// SessionTimeoutKillHours is the session-timeout-kill-hours value for every IDE that supports it
+	// (RStudio Pro, VS Code and Positron Pro). It applies only where the IDE's own value is unset;
+	// the per-IDE value always wins. For RStudio, the per-IDE value is session-timeout-kill-hours
+	// in additionalSessionConfigs["rsession.conf"]. Jupyter has no matching setting.
+	// 0 or unset means "not set": the per-IDE value or the Workbench default applies.
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	SessionTimeoutKillHours int `json:"sessionTimeoutKillHours,omitempty"`
+
 	// DefaultSessionImage is the default Workbench session image. It may carry an optional "::Label" suffix
 	// (e.g. "registry.io/image:tag::Friendly Name") that Workbench shows in the New Session image picker.
 	// The label is stripped wherever a bare image reference is needed (e.g. default-container-image, image prepull).
@@ -846,7 +861,8 @@ type VSCodeConfig struct {
 	Exe     string `json:"exe,omitempty"`
 	Args    string `json:"args,omitempty"`
 
-	//+kubebuilder:default=1
+	// SessionTimeoutKillHours is the VS Code session timeout. If unset, the Workbench-wide
+	// sessionTimeoutKillHours applies, and if that is unset too, the default is 1.
 	SessionTimeoutKillHours int `json:"sessionTimeoutKillHours,omitempty"`
 }
 

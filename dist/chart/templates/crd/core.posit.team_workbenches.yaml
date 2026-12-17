@@ -473,6 +473,8 @@ spec:
                             type: integer
                           launcher-sessions-callback-address:
                             type: string
+                          launcher-sessions-container-image:
+                            type: string
                           launcher-sessions-enabled:
                             type: integer
                           launcher-sessions-init-container-image-name:
@@ -488,6 +490,10 @@ spec:
                             type: integer
                           metrics-port:
                             type: integer
+                          posit-package-manager-url:
+                            type: string
+                          rsession-which:
+                            type: string
                           secure-cookie-key-file:
                             type: string
                           server-health-check-enabled:
@@ -647,6 +653,11 @@ spec:
                               setting
                             type: string
                           session-save-action-default:
+                            type: string
+                          session-timeout-kill-hours:
+                            description: |-
+                              SessionTimeoutKillHours is a string so an unset value is left out of rsession.conf (the session config
+                              renderer writes every int field, including 0). The value is hours and may be fractional.
                             type: string
                         type: object
                       workbench_nss.conf:
