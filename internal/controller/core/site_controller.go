@@ -391,6 +391,11 @@ func (r *SiteReconciler) reconcileResources(ctx context.Context, req ctrl.Reques
 	workbenchAdditionalVolumes := append([]product.VolumeSpec{}, additionalVolumes...)
 	workbenchAdditionalVolumes = append(workbenchAdditionalVolumes, site.Spec.Workbench.AdditionalVolumes...)
 
+	// CONNECT ADDITIONAL VOLUMES
+	// Merge connect-specific additional volumes with shared directory volumes
+	connectAdditionalVolumes := append([]product.VolumeSpec{}, additionalVolumes...)
+	connectAdditionalVolumes = append(connectAdditionalVolumes, site.Spec.Connect.AdditionalVolumes...)
+
 	// CONNECT
 	if connectEnabled {
 		// Connect is enabled - reconcile normally
@@ -402,7 +407,7 @@ func (r *SiteReconciler) reconcileResources(ctx context.Context, req ctrl.Reques
 			sslMode,
 			connectVolumeName,
 			connectStorageClassName,
-			additionalVolumes,
+			connectAdditionalVolumes,
 			packageManagerRepoUrl,
 			connectUrl,
 		); err != nil {

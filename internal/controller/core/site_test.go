@@ -524,6 +524,30 @@ func TestSiteReconcileWithSharedDirectory(t *testing.T) {
 	assert.Equal(t, resource.MustParse("10Gi"), pvc.Spec.Resources.Requests[corev1.ResourceStorage])
 }
 
+func TestSiteReconcileWithConnectAdditionalVolumes(t *testing.T) {
+	siteName := "connect-addl-vol-site"
+	siteNamespace := "posit-team"
+	site := defaultSite(siteName)
+	site.Spec.SharedDirectory = "my-shared-dir"
+	site.Spec.Connect.AdditionalVolumes = []product.VolumeSpec{
+		{PvcName: "datasets", MountPath: "/mnt/datasets", ReadOnly: true},
+	}
+
+	cli, _, err := runFakeSiteReconciler(t, siteNamespace, siteName, site)
+	assert.Nil(t, err)
+
+	testConnect := getConnect(t, cli, siteNamespace, siteName)
+	assert.Len(t, testConnect.Spec.AdditionalVolumes, 2)
+	assert.Equal(t, "connect-addl-vol-site-shared", testConnect.Spec.AdditionalVolumes[0].PvcName)
+	assert.Equal(t, "datasets", testConnect.Spec.AdditionalVolumes[1].PvcName)
+	assert.Equal(t, "/mnt/datasets", testConnect.Spec.AdditionalVolumes[1].MountPath)
+	assert.True(t, testConnect.Spec.AdditionalVolumes[1].ReadOnly)
+
+	// Workbench does not receive Connect-only volumes
+	testWorkbench := getWorkbench(t, cli, siteNamespace, siteName)
+	assert.Len(t, testWorkbench.Spec.AdditionalVolumes, 1)
+}
+
 func TestSiteAuditedJobsConfiguration(t *testing.T) {
 	siteName := "audited-jobs-config-site"
 	siteNamespace := "posit-team"

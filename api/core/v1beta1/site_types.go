@@ -333,6 +333,9 @@ type InternalConnectSpec struct {
 
 	Volume *product.VolumeSpec `json:"volume,omitempty"`
 
+	// AdditionalVolumes represents additional VolumeSpec's that can be defined for Connect
+	AdditionalVolumes []product.VolumeSpec `json:"additionalVolumes,omitempty"`
+
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
 
 	// TopologySpreadConstraints controls how Connect pods are spread across topology domains

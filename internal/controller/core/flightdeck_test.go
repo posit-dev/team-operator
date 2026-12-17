@@ -151,6 +151,15 @@ func TestFlightdeckReconciler_DeploymentHasCorrectEnvVars(t *testing.T) {
 	assert.Equal(t, "test-site", envMap["SITE_NAME"])
 	assert.Equal(t, "true", envMap["SHOW_CONFIG"])
 	assert.Equal(t, "true", envMap["SHOW_ACADEMY"])
+
+	for _, env := range envVars {
+		if env.Name == "NAMESPACE" {
+			assert.NotNil(t, env.ValueFrom)
+			assert.Equal(t, "metadata.namespace", env.ValueFrom.FieldRef.FieldPath)
+			return
+		}
+	}
+	t.Fatal("NAMESPACE env var not set")
 }
 
 func TestFlightdeckReconciler_DeploymentHasResourceLimits(t *testing.T) {
