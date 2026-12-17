@@ -449,15 +449,8 @@ func (r *WorkbenchReconciler) ensureDeployedService(ctx context.Context, req ctr
 			JobExpiryHours:      1,
 		}
 
-		// set the server address to a backend path... TODO: use TLS at some point (or make it configurable)
+		// set the callback address to a backend path... TODO: use TLS at some point (or make it configurable)
 		svcUrl := w.ServiceUrl("http://", req.Namespace)
-		if configCopy.WorkbenchSessionIniConfig.WorkbenchNss == nil {
-			configCopy.WorkbenchSessionIniConfig.WorkbenchNss = &positcov1beta1.WorkbenchNssConfig{
-				ServerAddress: svcUrl,
-			}
-		} else {
-			configCopy.WorkbenchSessionIniConfig.WorkbenchNss.ServerAddress = svcUrl
-		}
 
 		configCopy.WorkbenchIniConfig.RServer.LauncherSessionsCallbackAddress = svcUrl
 	} else {

@@ -1204,3 +1204,46 @@ func TestWorkbenchDefaultsHaveNoStartupOrLivenessProbe(t *testing.T) {
 	assert.Equal(t, int32(3), c.ReadinessProbe.InitialDelaySeconds)
 	assert.Equal(t, int32(3), c.ReadinessProbe.FailureThreshold)
 }
+
+func TestWorkbenchReconciler_OffHostNssOnlyWhenSet(t *testing.T) {
+	cases := []struct {
+		name      string
+		nss       *positcov1beta1.WorkbenchNssConfig
+		wantNss   bool
+		wantValue string
+	}{
+		{name: "unset", nss: nil, wantNss: false},
+		{name: "explicit", nss: &positcov1beta1.WorkbenchNssConfig{ServerAddress: "unix:/custom.socket"}, wantNss: true, wantValue: "server-address=unix:/custom.socket"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			ns := "posit-team"
+			name := "workbench-nss-" + tc.name
+
+			ctx, r, req, cli := initWorkbenchReconciler(t, ctx, ns, name)
+
+			wb := defineDefaultWorkbench(t, ns, name)
+			wb.Spec.OffHostExecution = true
+			wb.Spec.Config.WorkbenchSessionIniConfig.WorkbenchNss = tc.nss
+
+			err := internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Workbench{}, wb)
+			require.NoError(t, err)
+			wb = getWorkbench(t, cli, ns, name)
+
+			res, err := r.ReconcileWorkbench(ctx, req, wb)
+			require.NoError(t, err)
+			require.True(t, res.IsZero())
+
+			configmap := &corev1.ConfigMap{}
+			err = cli.Get(ctx, client.ObjectKey{Name: wb.SessionConfigMapName(), Namespace: ns}, configmap, &client.GetOptions{})
+			require.NoError(t, err)
+
+			nssConf, exists := configmap.Data["workbench_nss.conf"]
+			assert.Equal(t, tc.wantNss, exists)
+			if tc.wantNss {
+				assert.Contains(t, nssConf, tc.wantValue)
+			}
+		})
+	}
+}
