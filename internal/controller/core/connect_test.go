@@ -750,7 +750,7 @@ func TestConnectReconciler_TopologySpreadConstraintsExplicitSelector(t *testing.
 }
 
 // TestConnectReconciler_DefaultCommand verifies that when Spec.Command/Spec.Args
-// are unset, the rendered connect container the rendered connect container uses the image's own entrypoint,
+// are unset, the rendered connect container uses the image's own entrypoint,
 // so upgrading the operator doesn't change the behavior of existing deployments.
 func TestConnectReconciler_DefaultCommand(t *testing.T) {
 	ctx := context.Background()
