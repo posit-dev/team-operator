@@ -17,6 +17,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	policyv1 "k8s.io/api/policy/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -1082,6 +1083,58 @@ func TestSiteKeycloakWithoutCustomImage(t *testing.T) {
 	assert.Empty(t, testKeycloak.Spec.Image, "Keycloak image should be empty when no custom image is specified")
 	assert.Equal(t, keycloakName, testKeycloak.Name)
 	assert.Equal(t, site.Namespace, testKeycloak.Namespace)
+}
+
+func TestSiteWorkbenchLoadBalancing(t *testing.T) {
+	sharedPVName := func(siteName string) string { return siteName + "-workbench-shared-storage" }
+	hasPV := func(t *testing.T, cli client.Client, name string) bool {
+		t.Helper()
+		err := cli.Get(context.TODO(), client.ObjectKey{Name: name}, &corev1.PersistentVolume{})
+		if err == nil {
+			return true
+		}
+		require.True(t, apierrors.IsNotFound(err), "unexpected error: %v", err)
+		return false
+	}
+	volumeSources := map[string]v1beta1.VolumeSource{
+		"fsx": {Type: v1beta1.VolumeSourceTypeFsxZfs, DnsName: "some-dns.name"},
+		"nfs": {Type: v1beta1.VolumeSourceTypeNfs, DnsName: "some-nfs.name"},
+	}
+
+	for name, vs := range volumeSources {
+		t.Run(name+"_default_enabled", func(t *testing.T) {
+			siteName := "lb-default-" + name
+			site := defaultSite(siteName)
+			site.Spec.VolumeSource = vs
+
+			cli, _, err := runFakeSiteReconciler(t, "posit-team", siteName, site)
+			require.NoError(t, err)
+
+			rserver := getWorkbench(t, cli, "posit-team", siteName).Spec.Config.RServer
+			require.NotNil(t, rserver)
+			assert.Equal(t, 1, rserver.LoadBalancingEnabled)
+			assert.Equal(t, "/mnt/shared-storage", rserver.ServerSharedStoragePath)
+			assert.True(t, hasPV(t, cli, sharedPVName(siteName)))
+		})
+
+		t.Run(name+"_disabled", func(t *testing.T) {
+			siteName := "lb-disabled-" + name
+			site := defaultSite(siteName)
+			site.Spec.VolumeSource = vs
+			site.Spec.Workbench.LoadBalancingEnabled = ptr.To(false)
+
+			cli, _, err := runFakeSiteReconciler(t, "posit-team", siteName, site)
+			require.NoError(t, err)
+
+			rserver := getWorkbench(t, cli, "posit-team", siteName).Spec.Config.RServer
+			require.NotNil(t, rserver)
+			assert.Equal(t, 0, rserver.LoadBalancingEnabled)
+			assert.Empty(t, rserver.ServerSharedStoragePath)
+			assert.False(t, hasPV(t, cli, sharedPVName(siteName)))
+			// other workbench volumes are still provisioned
+			assert.True(t, hasPV(t, cli, siteName+"-workbench"))
+		})
+	}
 }
 
 func TestSiteWorkbenchAdminGroupsDefault(t *testing.T) {
