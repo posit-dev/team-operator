@@ -551,7 +551,7 @@ When Package Manager is enabled, the operator sets `posit-package-manager-url` i
 
 ### Session Timeout for All IDEs
 
-Set `sessionTimeoutKillHours` on the Workbench spec to use one session timeout for every IDE that supports it (RStudio Pro, VS Code and Positron Pro). It applies only where the IDE's own value is unset. A per-IDE value always wins.
+Set `sessionTimeoutKillHours` on the Workbench spec to use one session timeout for every IDE that supports it (RStudio Pro, VS Code and Positron Pro). It applies only where the IDE's own value is unset. A per-IDE value always wins. A value of 0, or no value, means "not set": the per-IDE value or the Workbench default applies.
 
 ```yaml
 spec:

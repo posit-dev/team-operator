@@ -434,6 +434,11 @@ func TestAdditionalConfigSetsKey(t *testing.T) {
 	assert.False(t, additionalConfigSetsKey(cfg, "rserver.conf", "launcher-sessions-container-image"))
 	assert.False(t, additionalConfigSetsKey(cfg, "rserver.conf", "rsession-which"))
 	assert.False(t, additionalConfigSetsKey(cfg, "rsession.conf", "posit-package-manager-url"))
+
+	sections := map[string]string{"rsession.conf": "[session-timeout-kill-hours]\n[Settings]\nsession-timeout-minutes=30\n"}
+	assert.False(t, additionalConfigSetsKey(sections, "rsession.conf", "session-timeout-kill-hours"), "a [section] header is not a key")
+	sections["rsession.conf"] += "[Other]\nsession-timeout-kill-hours=2\n"
+	assert.True(t, additionalConfigSetsKey(sections, "rsession.conf", "session-timeout-kill-hours"))
 }
 
 // TestSiteReconciler_AdditionalConfigsNotDuplicated reproduces a Site that sets keys through additionalConfigs
