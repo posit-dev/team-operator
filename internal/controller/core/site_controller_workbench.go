@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -76,6 +75,8 @@ func (r *SiteReconciler) reconcileWorkbench(
 	if checkBool(site.Spec.PackageManager.Enabled, true) {
 		positPackageManagerUrl = packageManagerServerUrl(packageManagerRepoUrl)
 	}
+	rserverExtra := site.Spec.Workbench.AdditionalConfigs
+	sessionImage := product.StripImageLabel(defaultSessionImage)
 
 	threadPoolSize := 16
 	// The Workbench team suggested launcher-sessions-proxy-timeout-seconds=2 is a better
@@ -199,9 +200,9 @@ func (r *SiteReconciler) reconcileWorkbench(
 						LauncherSessionsAutoUpdate:             1,
 						LauncherSessionsInitContainerImageName: site.Spec.Workbench.SessionInitContainerImageName,
 						LauncherSessionsInitContainerImageTag:  site.Spec.Workbench.SessionInitContainerImageTag,
-						LauncherSessionsContainerImage:         product.StripImageLabel(defaultSessionImage),
-						PositPackageManagerUrl:                 positPackageManagerUrl,
-						RsessionWhich:                          site.Spec.Workbench.RSessionWhich,
+						LauncherSessionsContainerImage:         defaultUnlessSet(rserverExtra, "rserver.conf", "launcher-sessions-container-image", sessionImage),
+						PositPackageManagerUrl:                 defaultUnlessSet(rserverExtra, "rserver.conf", "posit-package-manager-url", positPackageManagerUrl),
+						RsessionWhich:                          defaultUnlessSet(rserverExtra, "rserver.conf", "rsession-which", site.Spec.Workbench.RSessionWhich),
 						LauncherPositronInitContainerEnabled:   positronInitContainerEnabled(site.Spec.Workbench.PositronSettings.Version),
 						LauncherPositronInitContainerImageName: positronInitContainerImage(site.Spec.Workbench.PositronSettings.Version),
 						LauncherPositronInitContainerImageTag:  positronInitContainerImageTag(site.Spec.Workbench.PositronSettings.Version),
@@ -591,16 +592,38 @@ func positronSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) int {
 	return w.SessionTimeoutKillHours
 }
 
-// rstudioSessionTimeoutKillHours returns the Workbench-wide value, unless rsession.conf in additionalSessionConfigs
-// already sets session-timeout-kill-hours, which is the RStudio per-IDE value and wins.
-func rstudioSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) int {
-	if rsessionKillHoursPattern.MatchString(w.AdditionalSessionConfigs["rsession.conf"]) {
-		return 0
+// rstudioSessionTimeoutKillHours returns nil, so the key is left out of rsession.conf, when there is no
+// Workbench-wide value or when additionalSessionConfigs already sets the key (the RStudio per-IDE value).
+func rstudioSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) *int {
+	if w.SessionTimeoutKillHours <= 0 || additionalConfigSetsKey(w.AdditionalSessionConfigs, "rsession.conf", "session-timeout-kill-hours") {
+		return nil
 	}
-	return w.SessionTimeoutKillHours
+	return ptr.To(w.SessionTimeoutKillHours)
 }
 
-var rsessionKillHoursPattern = regexp.MustCompile(`(?m)^\s*session-timeout-kill-hours\s*=`)
+// additionalConfigSetsKey reports whether the user-provided content for file in configs already sets key.
+// Blank lines and comment lines (starting with # or ;) are ignored.
+func additionalConfigSetsKey(configs map[string]string, file, key string) bool {
+	for _, line := range strings.Split(configs[file], "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+			continue
+		}
+		if k, _, found := strings.Cut(line, "="); found && strings.TrimSpace(k) == key {
+			return true
+		}
+	}
+	return false
+}
+
+// defaultUnlessSet returns value, or the zero value when the user already sets key in file via additional configs.
+func defaultUnlessSet[T any](configs map[string]string, file, key string, value T) T {
+	if additionalConfigSetsKey(configs, file, key) {
+		var zero T
+		return zero
+	}
+	return value
+}
 
 // packageManagerServerUrl returns the Package Manager server URL (scheme and host, no repository path) for
 // posit-package-manager-url. A Site-level packageManagerUrl override is a repository URL, so only its scheme

@@ -416,9 +416,54 @@ func TestSiteReconciler_RStudioSessionTimeoutKillHours(t *testing.T) {
 			require.NoError(t, err)
 
 			wb := getWorkbench(t, cli, siteNamespace, site.Name)
-			assert.Equal(t, tt.wantRS, wb.Spec.Config.RSession.SessionTimeoutKillHours)
+			assert.Equal(t, tt.wantRS, ptr.Deref(wb.Spec.Config.RSession.SessionTimeoutKillHours, 0))
+
+			rendered := wb.Spec.Config.WorkbenchSessionIniConfig.GenerateConfigMap()["rsession.conf"]
+			wantLines := 1
+			if tt.extra != "" {
+				wantLines = 1 // the user's own line only
+			} else if tt.wantRS == 0 {
+				wantLines = 0
+			}
+			assert.Equal(t, wantLines, strings.Count(rendered, "session-timeout-kill-hours="), rendered)
 		})
 	}
+}
+
+func TestAdditionalConfigSetsKey(t *testing.T) {
+	cfg := map[string]string{"rserver.conf": "# posit-package-manager-url=x\n; launcher-sessions-container-image=y\n\n  posit-package-manager-url = https://pm\nrsession-which-other=1\n"}
+	assert.True(t, additionalConfigSetsKey(cfg, "rserver.conf", "posit-package-manager-url"))
+	assert.False(t, additionalConfigSetsKey(cfg, "rserver.conf", "launcher-sessions-container-image"))
+	assert.False(t, additionalConfigSetsKey(cfg, "rserver.conf", "rsession-which"))
+	assert.False(t, additionalConfigSetsKey(cfg, "rsession.conf", "posit-package-manager-url"))
+}
+
+// TestSiteReconciler_AdditionalConfigsNotDuplicated reproduces a Site that sets keys through additionalConfigs
+// which the operator would otherwise also render: each key must appear exactly once in the final file.
+func TestSiteReconciler_AdditionalConfigsNotDuplicated(t *testing.T) {
+	siteNamespace := "posit-team"
+	site := defaultSite("additional-configs-dedupe")
+	site.Spec.Workbench.SessionTimeoutKillHours = 8
+	site.Spec.Workbench.RSessionWhich = "/opt/R/4.4.1/bin/R"
+	site.Spec.Workbench.AdditionalConfigs = map[string]string{
+		"rserver.conf": "posit-package-manager-url=https://packagemanager.agave.example\nlauncher-sessions-container-image=registry.io/agave-session:1\nrsession-which=/opt/R/4.3.0/bin/R\n",
+	}
+	site.Spec.Workbench.AdditionalSessionConfigs = map[string]string{
+		"rsession.conf": "session-timeout-kill-hours=2\n",
+	}
+
+	cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
+	require.NoError(t, err)
+
+	wb := getWorkbench(t, cli, siteNamespace, site.Name)
+	serverCm := wb.Spec.Config.WorkbenchIniConfig.GenerateConfigMap()
+	rserver := serverCm["rserver.conf"]
+	for _, key := range []string{"posit-package-manager-url", "launcher-sessions-container-image", "rsession-which"} {
+		assert.Equal(t, 1, strings.Count(rserver, key+"="), "%s in rserver.conf:\n%s", key, rserver)
+	}
+
+	sessionCm := wb.Spec.Config.WorkbenchSessionIniConfig.GenerateConfigMap()
+	assert.Equal(t, 1, strings.Count(sessionCm["rsession.conf"], "session-timeout-kill-hours="), sessionCm["rsession.conf"])
 }
 
 func TestSiteReconciler_SessionEnvVars(t *testing.T) {
