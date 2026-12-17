@@ -60,6 +60,11 @@ func (s *ConnectRuntimeImageSpec) ToProductDefinition() product.ConnectRuntimeIm
 
 // ConnectSpec defines the desired state of Connect
 type ConnectSpec struct {
+	// Probes configures the startup, readiness and liveness probes of the Connect server container. Each is
+	// merged over the operator's default: fields that are set win, the rest keep the default.
+	// +optional
+	Probes *ProbesSpec `json:"probes,omitempty"`
+
 	License       product.LicenseSpec    `json:"license,omitempty"`
 	Config        ConnectConfig          `json:"config,omitempty"`
 	SessionConfig *product.SessionConfig `json:"sessionConfig,omitempty"`

@@ -671,3 +671,43 @@ func TestPackageManagerReconciler_TopologySpreadConstraintsUnset(t *testing.T) {
 	dep := reconcilePMForTSC(t, newPMForTSC("posit-team", "pm-no-tsc"))
 	assert.Nil(t, dep.Spec.Template.Spec.TopologySpreadConstraints)
 }
+
+func TestPackageManagerReconciler_ProbesAreMerged(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	name := "pm-probes-merge"
+	fakeEnv := localtest.FakeTestEnv{}
+	cli, scheme, log := fakeEnv.Start(loadSchemes)
+	r := &PackageManagerReconciler{Client: cli, Scheme: scheme, Log: log}
+	ctx = logr.NewContext(ctx, log)
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ns, Name: name}}
+
+	pm := &positcov1beta1.PackageManager{
+		TypeMeta:   metav1.TypeMeta{Kind: "PackageManager", APIVersion: "core.posit.team/v1beta1"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, UID: "pm-probes-merge-uid"},
+		Spec: positcov1beta1.PackageManagerSpec{
+			Image:  "docker.io/posit/package-manager:test",
+			Secret: positcov1beta1.SecretConfig{Type: product.SiteSecretKubernetes},
+			Config: &positcov1beta1.PackageManagerConfig{},
+			Probes: &positcov1beta1.ProbesSpec{
+				Startup:  &corev1.Probe{FailureThreshold: 120},
+				Liveness: &corev1.Probe{PeriodSeconds: 15},
+			},
+		},
+	}
+	require.NoError(t, cli.Create(ctx, pm))
+	_, err := r.ensureDeployedService(ctx, req, pm)
+	require.NoError(t, err)
+
+	dep := &appsv1.Deployment{}
+	require.NoError(t, cli.Get(ctx, client.ObjectKey{Name: pm.ComponentName(), Namespace: ns}, dep))
+	c := dep.Spec.Template.Spec.Containers[0]
+	require.NotNil(t, c.StartupProbe)
+	assert.Equal(t, int32(120), c.StartupProbe.FailureThreshold)
+	assert.Equal(t, "/__ping__", c.StartupProbe.HTTPGet.Path)
+	// liveness keeps the existing Package Manager defaults except what was set
+	assert.Equal(t, int32(15), c.LivenessProbe.PeriodSeconds)
+	assert.Equal(t, int32(10), c.LivenessProbe.InitialDelaySeconds)
+	assert.Equal(t, int32(10), c.LivenessProbe.FailureThreshold)
+	assert.Equal(t, int32(2), c.ReadinessProbe.FailureThreshold)
+}

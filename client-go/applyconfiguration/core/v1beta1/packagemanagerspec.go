@@ -13,6 +13,7 @@ import (
 // PackageManagerSpecApplyConfiguration represents a declarative configuration of the PackageManagerSpec type for use
 // with apply.
 type PackageManagerSpecApplyConfiguration struct {
+	Probes                       *ProbesSpecApplyConfiguration             `json:"probes,omitempty"`
 	Suspended                    *bool                                     `json:"suspended,omitempty"`
 	License                      *product.LicenseSpec                      `json:"license,omitempty"`
 	Config                       *PackageManagerConfigApplyConfiguration   `json:"config,omitempty"`
@@ -50,6 +51,14 @@ type PackageManagerSpecApplyConfiguration struct {
 // apply.
 func PackageManagerSpec() *PackageManagerSpecApplyConfiguration {
 	return &PackageManagerSpecApplyConfiguration{}
+}
+
+// WithProbes sets the Probes field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Probes field is set to the value of the last call.
+func (b *PackageManagerSpecApplyConfiguration) WithProbes(value *ProbesSpecApplyConfiguration) *PackageManagerSpecApplyConfiguration {
+	b.Probes = value
+	return b
 }
 
 // WithSuspended sets the Suspended field in the declarative configuration to the given value

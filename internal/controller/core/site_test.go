@@ -3040,3 +3040,44 @@ func TestSiteReconciler_TopologySpreadConstraintsDefaultNil(t *testing.T) {
 	require.NoError(t, cli.Get(context.TODO(), client.ObjectKey{Name: siteName, Namespace: siteNamespace}, chronicle))
 	assert.Nil(t, chronicle.Spec.TopologySpreadConstraints)
 }
+
+func TestSiteReconciler_ProbesPropagate(t *testing.T) {
+	siteName := "probes-propagate"
+	siteNamespace := "posit-team"
+	site := defaultSite(siteName)
+	probes := func(period int32) *v1beta1.ProbesSpec {
+		return &v1beta1.ProbesSpec{
+			Startup:  &corev1.Probe{PeriodSeconds: period, FailureThreshold: 60},
+			Liveness: &corev1.Probe{FailureThreshold: 4},
+		}
+	}
+	site.Spec.Workbench.Probes = probes(11)
+	site.Spec.Connect.Probes = probes(12)
+	site.Spec.PackageManager.Probes = probes(13)
+
+	cli, _, err := runFakeSiteReconciler(t, siteNamespace, siteName, site)
+	require.NoError(t, err)
+
+	wb := getWorkbench(t, cli, siteNamespace, siteName)
+	require.NotNil(t, wb.Spec.Probes)
+	assert.Equal(t, int32(11), wb.Spec.Probes.Startup.PeriodSeconds)
+	assert.Equal(t, int32(4), wb.Spec.Probes.Liveness.FailureThreshold)
+
+	c := getConnect(t, cli, siteNamespace, siteName)
+	require.NotNil(t, c.Spec.Probes)
+	assert.Equal(t, int32(12), c.Spec.Probes.Startup.PeriodSeconds)
+
+	pm := &v1beta1.PackageManager{}
+	require.NoError(t, cli.Get(context.Background(), client.ObjectKey{Namespace: siteNamespace, Name: siteName}, pm))
+	require.NotNil(t, pm.Spec.Probes)
+	assert.Equal(t, int32(13), pm.Spec.Probes.Startup.PeriodSeconds)
+}
+
+func TestSiteReconciler_NoProbesByDefault(t *testing.T) {
+	siteName := "probes-none"
+	siteNamespace := "posit-team"
+	cli, _, err := runFakeSiteReconciler(t, siteNamespace, siteName, defaultSite(siteName))
+	require.NoError(t, err)
+	assert.Nil(t, getWorkbench(t, cli, siteNamespace, siteName).Spec.Probes)
+	assert.Nil(t, getConnect(t, cli, siteNamespace, siteName).Spec.Probes)
+}

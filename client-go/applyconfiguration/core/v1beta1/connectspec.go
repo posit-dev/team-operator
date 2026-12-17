@@ -13,6 +13,7 @@ import (
 // ConnectSpecApplyConfiguration represents a declarative configuration of the ConnectSpec type for use
 // with apply.
 type ConnectSpecApplyConfiguration struct {
+	Probes                               *ProbesSpecApplyConfiguration               `json:"probes,omitempty"`
 	License                              *product.LicenseSpec                        `json:"license,omitempty"`
 	Config                               *ConnectConfigApplyConfiguration            `json:"config,omitempty"`
 	SessionConfig                        *product.SessionConfig                      `json:"sessionConfig,omitempty"`
@@ -57,6 +58,14 @@ type ConnectSpecApplyConfiguration struct {
 // apply.
 func ConnectSpec() *ConnectSpecApplyConfiguration {
 	return &ConnectSpecApplyConfiguration{}
+}
+
+// WithProbes sets the Probes field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Probes field is set to the value of the last call.
+func (b *ConnectSpecApplyConfiguration) WithProbes(value *ProbesSpecApplyConfiguration) *ConnectSpecApplyConfiguration {
+	b.Probes = value
+	return b
 }
 
 // WithLicense sets the License field in the declarative configuration to the given value

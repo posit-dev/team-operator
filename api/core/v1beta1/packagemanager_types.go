@@ -16,6 +16,11 @@ import (
 
 // PackageManagerSpec defines the desired state of PackageManager
 type PackageManagerSpec struct {
+	// Probes configures the startup, readiness and liveness probes of the Package Manager server container. Each is
+	// merged over the operator's default: fields that are set win, the rest keep the default.
+	// +optional
+	Probes *ProbesSpec `json:"probes,omitempty"`
+
 	// Suspended indicates Package Manager should not run serving resources (Deployment, Service, Ingress)
 	// but should preserve data resources (PVC, database, secrets). Set by the Site controller.
 	// +optional

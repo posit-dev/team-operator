@@ -1153,3 +1153,54 @@ func TestWorkbenchReconciler_TopologySpreadConstraintsUnset(t *testing.T) {
 	deployment := getDeployment(t, cli, ns, wb.ComponentName())
 	assert.Nil(t, deployment.Spec.Template.Spec.TopologySpreadConstraints)
 }
+
+func TestWorkbenchProbesAreMergedOverDefaults(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	wbName := "workbench-probes-merge"
+
+	ctx, r, req, cli := initWorkbenchReconciler(t, ctx, ns, wbName)
+
+	wb := defineDefaultWorkbench(t, ns, wbName)
+	legacyPath := "/legacy-health"
+	wb.Spec.ReadinessProbePath = &legacyPath
+	wb.Spec.Probes = &positcov1beta1.ProbesSpec{
+		Startup:   &corev1.Probe{FailureThreshold: 90},
+		Readiness: &corev1.Probe{FailureThreshold: 6, ProbeHandler: corev1.ProbeHandler{HTTPGet: &corev1.HTTPGetAction{Path: "/new-health"}}},
+		Liveness:  &corev1.Probe{PeriodSeconds: 20},
+	}
+	require.NoError(t, internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Workbench{}, wb))
+
+	wb = getWorkbench(t, cli, ns, wbName)
+	_, err := r.ReconcileWorkbench(ctx, req, wb)
+	require.NoError(t, err)
+
+	c := getDeployment(t, cli, ns, wbName+"-workbench").Spec.Template.Spec.Containers[0]
+	require.NotNil(t, c.StartupProbe)
+	assert.Equal(t, int32(90), c.StartupProbe.FailureThreshold)
+	assert.Equal(t, legacyPath, c.StartupProbe.HTTPGet.Path, "startup and liveness follow the readinessProbePath")
+	require.NotNil(t, c.ReadinessProbe)
+	assert.Equal(t, "/new-health", c.ReadinessProbe.HTTPGet.Path, "probes.readiness wins over readinessProbePath")
+	assert.Equal(t, int32(6), c.ReadinessProbe.FailureThreshold)
+	assert.Equal(t, int32(5), c.ReadinessProbe.PeriodSeconds)
+	require.NotNil(t, c.LivenessProbe)
+	assert.Equal(t, int32(20), c.LivenessProbe.PeriodSeconds)
+}
+
+func TestWorkbenchDefaultsHaveNoStartupOrLivenessProbe(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	wbName := "workbench-probes-default"
+	ctx, r, req, cli := initWorkbenchReconciler(t, ctx, ns, wbName)
+	wb := defineDefaultWorkbench(t, ns, wbName)
+	require.NoError(t, internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Workbench{}, wb))
+	wb = getWorkbench(t, cli, ns, wbName)
+	_, err := r.ReconcileWorkbench(ctx, req, wb)
+	require.NoError(t, err)
+	c := getDeployment(t, cli, ns, wbName+"-workbench").Spec.Template.Spec.Containers[0]
+	assert.Nil(t, c.StartupProbe)
+	assert.Nil(t, c.LivenessProbe)
+	require.NotNil(t, c.ReadinessProbe)
+	assert.Equal(t, int32(3), c.ReadinessProbe.InitialDelaySeconds)
+	assert.Equal(t, int32(3), c.ReadinessProbe.FailureThreshold)
+}
