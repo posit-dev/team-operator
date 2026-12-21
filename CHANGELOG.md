@@ -1,3 +1,17 @@
+## [1.35.1](https://github.com/posit-dev/team-operator/compare/v1.35.0...v1.35.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* deliver pinned Positron build to the Workbench server pod ([#185](https://github.com/posit-dev/team-operator/issues/185)) ([b435ed5](https://github.com/posit-dev/team-operator/commit/b435ed5084d620e68db023580775366d8d080ebb))
+
+# [1.35.0](https://github.com/posit-dev/team-operator/compare/v1.34.2...v1.35.0) (2026-12-17)
+
+
+### Features
+
+* configurable startup, liveness and readiness probes ([#187](https://github.com/posit-dev/team-operator/issues/187)) ([ee9b5a0](https://github.com/posit-dev/team-operator/commit/ee9b5a00dccc845cb223e61ceb4a4a3e35f1a149))
+
 ## [1.34.2](https://github.com/posit-dev/team-operator/compare/v1.34.1...v1.34.2) (2026-12-11)
 
 

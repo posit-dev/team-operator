@@ -13,6 +13,7 @@ import (
 // InternalConnectSpecApplyConfiguration represents a declarative configuration of the InternalConnectSpec type for use
 // with apply.
 type InternalConnectSpecApplyConfiguration struct {
+	Probes                    *ProbesSpecApplyConfiguration                          `json:"probes,omitempty"`
 	Enabled                   *bool                                                  `json:"enabled,omitempty"`
 	Teardown                  *bool                                                  `json:"teardown,omitempty"`
 	License                   *product.LicenseSpec                                   `json:"license,omitempty"`
@@ -47,6 +48,14 @@ type InternalConnectSpecApplyConfiguration struct {
 // apply.
 func InternalConnectSpec() *InternalConnectSpecApplyConfiguration {
 	return &InternalConnectSpecApplyConfiguration{}
+}
+
+// WithProbes sets the Probes field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Probes field is set to the value of the last call.
+func (b *InternalConnectSpecApplyConfiguration) WithProbes(value *ProbesSpecApplyConfiguration) *InternalConnectSpecApplyConfiguration {
+	b.Probes = value
+	return b
 }
 
 // WithEnabled sets the Enabled field in the declarative configuration to the given value

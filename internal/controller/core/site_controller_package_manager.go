@@ -109,6 +109,7 @@ func (r *SiteReconciler) reconcilePackageManager(
 			Replicas:                     product.PassDefaultReplicas(site.Spec.PackageManager.Replicas, 1),
 			GitSSHKeys:                   site.Spec.PackageManager.GitSSHKeys,
 			AzureFiles:                   site.Spec.PackageManager.AzureFiles,
+			Probes:                       site.Spec.PackageManager.Probes.DeepCopy(),
 		}
 
 		if site.Spec.PackageManager.S3Bucket != "" {

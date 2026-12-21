@@ -13,6 +13,7 @@ import (
 // WorkbenchSpecApplyConfiguration represents a declarative configuration of the WorkbenchSpec type for use
 // with apply.
 type WorkbenchSpecApplyConfiguration struct {
+	Probes                               *ProbesSpecApplyConfiguration             `json:"probes,omitempty"`
 	Suspended                            *bool                                     `json:"suspended,omitempty"`
 	License                              *product.LicenseSpec                      `json:"license,omitempty"`
 	Config                               *WorkbenchConfigApplyConfiguration        `json:"config,omitempty"`
@@ -61,6 +62,14 @@ type WorkbenchSpecApplyConfiguration struct {
 // apply.
 func WorkbenchSpec() *WorkbenchSpecApplyConfiguration {
 	return &WorkbenchSpecApplyConfiguration{}
+}
+
+// WithProbes sets the Probes field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Probes field is set to the value of the last call.
+func (b *WorkbenchSpecApplyConfiguration) WithProbes(value *ProbesSpecApplyConfiguration) *WorkbenchSpecApplyConfiguration {
+	b.Probes = value
+	return b
 }
 
 // WithSuspended sets the Suspended field in the declarative configuration to the given value

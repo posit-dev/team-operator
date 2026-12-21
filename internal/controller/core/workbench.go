@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -895,6 +896,10 @@ func (r *WorkbenchReconciler) ensureDeployedService(ctx context.Context, req ctr
 
 	chronicleFactory := product.CreateChronicleWorkbenchVolumeFactory(w, chronicleSeededEnv)
 
+	warnProbes(l, w.Spec.Probes)
+	startupProbe, readinessProbe, livenessProbe := resolveProbes(w.Spec.Probes, workbenchReadinessProbePath(w),
+		httpProbe(workbenchReadinessProbePath(w), 3, defaultReadinessProbeTimeoutSeconds, defaultReadinessProbePeriodSeconds, 3), nil)
+
 	deployment := &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      w.ComponentName(),
@@ -974,22 +979,12 @@ func (r *WorkbenchReconciler) ensureDeployedService(ctx context.Context, req ctr
 									chronicleFactory.VolumeMounts(),
 									r.buildLoadBalancerVolumeMounts(w),
 									r.buildSCIMTokenVolumeMounts(w, scimTokenSecretName),
+									buildPositronVolumeMounts(w),
 								),
-								Resources: ptr.Deref(w.Spec.Resources, workbenchDefaultResources),
-								ReadinessProbe: &corev1.Probe{
-									ProbeHandler: corev1.ProbeHandler{
-										HTTPGet: &corev1.HTTPGetAction{
-											Path: workbenchReadinessProbePath(w),
-											Port: intstr.IntOrString{Type: intstr.String, StrVal: "http"},
-										},
-									},
-									InitialDelaySeconds:           3,
-									TimeoutSeconds:                defaultReadinessProbeTimeoutSeconds,
-									PeriodSeconds:                 defaultReadinessProbePeriodSeconds,
-									SuccessThreshold:              1,
-									FailureThreshold:              3,
-									TerminationGracePeriodSeconds: nil,
-								},
+								Resources:      ptr.Deref(w.Spec.Resources, workbenchDefaultResources),
+								StartupProbe:   startupProbe,
+								ReadinessProbe: readinessProbe,
+								LivenessProbe:  livenessProbe,
 							},
 						},
 						chronicleFactory.Sidecars(),
@@ -1007,6 +1002,7 @@ func (r *WorkbenchReconciler) ensureDeployedService(ctx context.Context, req ctr
 						chronicleFactory.Volumes(),
 						r.buildLoadBalancerVolumes(w),
 						r.buildSCIMTokenVolumes(w, scimTokenSecretName),
+						buildPositronVolumes(w),
 					),
 				},
 			},
@@ -1345,10 +1341,70 @@ func (r *WorkbenchReconciler) isLoadBalancingEnabled(w *positcov1beta1.Workbench
 	return w.Spec.Config.RServer != nil && w.Spec.Config.RServer.LoadBalancingEnabled == 1
 }
 
-// buildWorkbenchInitContainers returns init containers for the workbench deployment.
-// When load balancing is enabled, it includes an init container that creates the
-// load-balancer configuration file with the pod's IP address.
+// buildWorkbenchInitContainers returns init containers for the workbench deployment:
+// load-balancer-init when load balancing is enabled (writes the load-balancer file
+// with the pod's IP address), and positron-init when a Positron version is pinned.
 func (r *WorkbenchReconciler) buildWorkbenchInitContainers(w *positcov1beta1.Workbench) []corev1.Container {
+	return product.ConcatLists(r.buildLoadBalancerInitContainers(w), buildPositronInitContainers(w))
+}
+
+const positronVolumeName = "positron-server"
+
+// pinnedPositron returns the pinned Positron image and version from the
+// launcher-positron-init-container-* rserver.conf keys, or empty strings when
+// no version is pinned. A user-set positron.conf `exe` doesn't suppress the
+// pin: session pods still get the pinned build too, matching the Helm chart.
+func pinnedPositron(w *positcov1beta1.Workbench) (image, version string) {
+	rs := w.Spec.Config.RServer
+	if rs == nil || ptr.Deref(rs.LauncherPositronInitContainerEnabled, 0) != 1 {
+		return "", ""
+	}
+	version = ptr.Deref(rs.LauncherPositronInitContainerImageTag, "")
+	if version == "" {
+		return "", ""
+	}
+	return cmp.Or(ptr.Deref(rs.LauncherPositronInitContainerImageName, ""), "posit/workbench-positron-init"), version
+}
+
+// buildPositronInitContainers delivers the pinned Positron build to the server
+// pod so nginx serves client assets matching the sessions' build. Mirrors the
+// rstudio/helm chart's positron-init container.
+func buildPositronInitContainers(w *positcov1beta1.Workbench) []corev1.Container {
+	image, version := pinnedPositron(w)
+	if version == "" {
+		return nil
+	}
+	return []corev1.Container{{
+		Name:         "positron-init",
+		Image:        image + ":" + version,
+		Env:          []corev1.EnvVar{{Name: "PWB_POSITRON_TARGET", Value: "positron,positron-docs"}},
+		VolumeMounts: []corev1.VolumeMount{{Name: positronVolumeName, MountPath: "/mnt/init"}},
+	}}
+}
+
+// buildPositronVolumeMounts mounts the pinned Positron build where
+// derivePositronExe points positron.conf `exe`.
+func buildPositronVolumeMounts(w *positcov1beta1.Workbench) []corev1.VolumeMount {
+	if _, version := pinnedPositron(w); version != "" {
+		return []corev1.VolumeMount{{
+			Name:      positronVolumeName,
+			MountPath: "/usr/lib/rstudio-server/bin/positron-server/" + version,
+		}}
+	}
+	return nil
+}
+
+func buildPositronVolumes(w *positcov1beta1.Workbench) []corev1.Volume {
+	if _, version := pinnedPositron(w); version != "" {
+		return []corev1.Volume{{
+			Name:         positronVolumeName,
+			VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+		}}
+	}
+	return nil
+}
+
+func (r *WorkbenchReconciler) buildLoadBalancerInitContainers(w *positcov1beta1.Workbench) []corev1.Container {
 	if !r.isLoadBalancingEnabled(w) {
 		return nil
 	}

@@ -1200,6 +1200,30 @@ This shows:
 
 ---
 
+## Probes
+
+`spec.connect.probes` sets the startup, readiness and liveness probes of the Connect server container. Each one is a standard Kubernetes probe that is **merged over the operator's default**: a field you set wins, a field you leave out keeps the default. The handler defaults to an HTTP GET on `/__ping__` and the container's `http` port, so a probe can be as short as `periodSeconds: 10`. Setting `exec`, `tcpSocket` or `grpc` replaces the default handler. A number of 0 means "not set". See the [Workbench guide](workbench-configuration.md#probes) for the full explanation.
+
+```yaml
+spec:
+  connect:
+    probes:
+      startup:
+        failureThreshold: 90   # off unless set; when set, defaults to period 10 and failureThreshold 60
+      readiness:
+        timeoutSeconds: 5
+      liveness:
+        periodSeconds: 20
+```
+
+| Probe | Default |
+|---|---|
+| readiness | `initialDelaySeconds: 3`, `periodSeconds: 5`, `timeoutSeconds: 3`, `failureThreshold: 3` |
+| liveness | not set; when you set it: delay 30, period 10, timeout 5, failureThreshold 6 |
+| startup | not set (opt-in; a startup probe that never succeeds restarts the container) |
+
+Set `startup` when you set `liveness`; the operator logs a warning otherwise.
+
 ## Related Documentation
 
 - [Site Management Guide](product-team-site-management.md) - Overall Site configuration

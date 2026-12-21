@@ -402,10 +402,62 @@ func TestWorkbenchLoadBalancingDisabled(t *testing.T) {
 	// Verify no init containers when load balancing is disabled
 	assert.Empty(t, deployment.Spec.Template.Spec.InitContainers, "Should have no init containers when load balancing is disabled")
 
-	// Verify no load-balancer-config volume exists
+	// Verify no load-balancer-config volume exists, and no Positron volume since no version is pinned
 	for _, v := range deployment.Spec.Template.Spec.Volumes {
 		assert.NotEqual(t, "load-balancer-config", v.Name, "Should not have load-balancer-config volume when load balancing is disabled")
+		assert.NotEqual(t, "positron-server", v.Name, "Should not have positron-server volume when no Positron version is pinned")
 	}
+}
+
+func TestWorkbenchPositronPinServerPod(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	name := "workbench-positron-pin"
+
+	ctx, r, req, cli := initWorkbenchReconciler(t, ctx, ns, name)
+
+	wb := defineDefaultWorkbench(t, ns, name)
+	wb.Spec.Config.RServer = &positcov1beta1.WorkbenchRServerConfig{
+		LauncherPositronInitContainerEnabled:   positronInitContainerEnabled("2026.12.0-353"),
+		LauncherPositronInitContainerImageName: positronInitContainerImage("2026.12.0-353"),
+		LauncherPositronInitContainerImageTag:  positronInitContainerImageTag("2026.12.0-353"),
+	}
+
+	err := internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Workbench{}, wb)
+	require.NoError(t, err)
+	wb = getWorkbench(t, cli, ns, name)
+	_, err = r.ReconcileWorkbench(ctx, req, wb)
+	require.NoError(t, err)
+
+	spec := getDeployment(t, cli, ns, name+"-workbench").Spec.Template.Spec
+
+	var init corev1.Container
+	for _, c := range spec.InitContainers {
+		if c.Name == "positron-init" {
+			init = c
+		}
+	}
+	require.Equal(t, "positron-init", init.Name, "Deployment should have positron-init init container")
+	assert.Equal(t, "posit/workbench-positron-init:2026.12.0-353", init.Image)
+	assert.Contains(t, init.Env, corev1.EnvVar{Name: "PWB_POSITRON_TARGET", Value: "positron,positron-docs"})
+	assert.Equal(t, []corev1.VolumeMount{{Name: "positron-server", MountPath: "/mnt/init"}}, init.VolumeMounts)
+
+	// Must match the directory derivePositronExe points positron.conf `exe` at.
+	assert.Contains(t, spec.Containers[0].VolumeMounts, corev1.VolumeMount{
+		Name:      "positron-server",
+		MountPath: "/usr/lib/rstudio-server/bin/positron-server/2026.12.0-353",
+	})
+	// Confirm the exe path lies under the mounted directory, so the binary is reachable.
+	assert.Contains(t, derivePositronExe("", "2026.12.0-353"), "/usr/lib/rstudio-server/bin/positron-server/2026.12.0-353/")
+
+	var found bool
+	for _, v := range spec.Volumes {
+		if v.Name == "positron-server" {
+			found = true
+			assert.NotNil(t, v.EmptyDir)
+		}
+	}
+	assert.True(t, found, "Deployment should have positron-server volume")
 }
 
 func TestWorkbenchPodDisruptionBudgets(t *testing.T) {
@@ -1152,4 +1204,55 @@ func TestWorkbenchReconciler_TopologySpreadConstraintsUnset(t *testing.T) {
 
 	deployment := getDeployment(t, cli, ns, wb.ComponentName())
 	assert.Nil(t, deployment.Spec.Template.Spec.TopologySpreadConstraints)
+}
+
+func TestWorkbenchProbesAreMergedOverDefaults(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	wbName := "workbench-probes-merge"
+
+	ctx, r, req, cli := initWorkbenchReconciler(t, ctx, ns, wbName)
+
+	wb := defineDefaultWorkbench(t, ns, wbName)
+	legacyPath := "/legacy-health"
+	wb.Spec.ReadinessProbePath = &legacyPath
+	wb.Spec.Probes = &positcov1beta1.ProbesSpec{
+		Startup:   &corev1.Probe{FailureThreshold: 90},
+		Readiness: &corev1.Probe{FailureThreshold: 6, ProbeHandler: corev1.ProbeHandler{HTTPGet: &corev1.HTTPGetAction{Path: "/new-health"}}},
+		Liveness:  &corev1.Probe{PeriodSeconds: 20},
+	}
+	require.NoError(t, internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Workbench{}, wb))
+
+	wb = getWorkbench(t, cli, ns, wbName)
+	_, err := r.ReconcileWorkbench(ctx, req, wb)
+	require.NoError(t, err)
+
+	c := getDeployment(t, cli, ns, wbName+"-workbench").Spec.Template.Spec.Containers[0]
+	require.NotNil(t, c.StartupProbe)
+	assert.Equal(t, int32(90), c.StartupProbe.FailureThreshold)
+	assert.Equal(t, legacyPath, c.StartupProbe.HTTPGet.Path, "startup and liveness follow the readinessProbePath")
+	require.NotNil(t, c.ReadinessProbe)
+	assert.Equal(t, "/new-health", c.ReadinessProbe.HTTPGet.Path, "probes.readiness wins over readinessProbePath")
+	assert.Equal(t, int32(6), c.ReadinessProbe.FailureThreshold)
+	assert.Equal(t, int32(5), c.ReadinessProbe.PeriodSeconds)
+	require.NotNil(t, c.LivenessProbe)
+	assert.Equal(t, int32(20), c.LivenessProbe.PeriodSeconds)
+}
+
+func TestWorkbenchDefaultsHaveNoStartupOrLivenessProbe(t *testing.T) {
+	ctx := context.Background()
+	ns := "posit-team"
+	wbName := "workbench-probes-default"
+	ctx, r, req, cli := initWorkbenchReconciler(t, ctx, ns, wbName)
+	wb := defineDefaultWorkbench(t, ns, wbName)
+	require.NoError(t, internal.BasicCreateOrUpdate(ctx, r, r.GetLogger(ctx), req.NamespacedName, &positcov1beta1.Workbench{}, wb))
+	wb = getWorkbench(t, cli, ns, wbName)
+	_, err := r.ReconcileWorkbench(ctx, req, wb)
+	require.NoError(t, err)
+	c := getDeployment(t, cli, ns, wbName+"-workbench").Spec.Template.Spec.Containers[0]
+	assert.Nil(t, c.StartupProbe)
+	assert.Nil(t, c.LivenessProbe)
+	require.NotNil(t, c.ReadinessProbe)
+	assert.Equal(t, int32(3), c.ReadinessProbe.InitialDelaySeconds)
+	assert.Equal(t, int32(3), c.ReadinessProbe.FailureThreshold)
 }

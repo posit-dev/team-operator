@@ -649,6 +649,10 @@ func (r *ConnectReconciler) ensureDeployedService(ctx context.Context, req ctrl.
 		}
 	}
 
+	warnProbes(l, c.Spec.Probes)
+	startupProbe, readinessProbe, livenessProbe := resolveProbes(c.Spec.Probes, "/__ping__",
+		httpProbe("/__ping__", 3, defaultReadinessProbeTimeoutSeconds, defaultReadinessProbePeriodSeconds, 3), nil)
+
 	deployment := &v1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      c.ComponentName(),
@@ -724,21 +728,10 @@ func (r *ConnectReconciler) ensureDeployedService(ctx context.Context, req ctrl.
 								secretVolumeFactory.VolumeMounts(),
 								c.TokenVolumeMounts(),
 							),
-							Resources: ptr.Deref(c.Spec.Resources, connectDefaultResources),
-							ReadinessProbe: &corev1.Probe{
-								ProbeHandler: corev1.ProbeHandler{
-									HTTPGet: &corev1.HTTPGetAction{
-										Path: "/__ping__",
-										Port: intstr.IntOrString{Type: intstr.String, StrVal: "http"},
-									},
-								},
-								InitialDelaySeconds:           3,
-								TimeoutSeconds:                defaultReadinessProbeTimeoutSeconds,
-								PeriodSeconds:                 defaultReadinessProbePeriodSeconds,
-								SuccessThreshold:              1,
-								FailureThreshold:              3,
-								TerminationGracePeriodSeconds: nil,
-							},
+							Resources:      ptr.Deref(c.Spec.Resources, connectDefaultResources),
+							StartupProbe:   startupProbe,
+							ReadinessProbe: readinessProbe,
+							LivenessProbe:  livenessProbe,
 						},
 					},
 						product.ChronicleSidecar(c, chronicleSeededEnv),

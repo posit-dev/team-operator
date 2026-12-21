@@ -901,6 +901,13 @@ spec:
                     additionalProperties:
                       type: string
                     type: object
+                  probes:
+                    description: |-
+                      Probes configures the startup, readiness and liveness probes of the Connect server container. Each is
+                      merged over the operator's default: fields that are set win, the rest keep the default.
+                      The Site CRD leaves this schemaless to stay under the 256 KiB client-side apply limit; the field is validated
+                      when it is copied to the product resource.
+                    x-kubernetes-preserve-unknown-fields: true
                   publicWarning:
                     type: string
                   registerOnFirstLogin:
@@ -1911,6 +1918,13 @@ spec:
                     description: OIDCClientSecretKey is the key in the vault for the
                       OIDC client secret
                     type: string
+                  probes:
+                    description: |-
+                      Probes configures the startup, readiness and liveness probes of the Package Manager server container. Each is
+                      merged over the operator's default: fields that are set win, the rest keep the default.
+                      The Site CRD leaves this schemaless to stay under the 256 KiB client-side apply limit; the field is validated
+                      when it is copied to the product resource.
+                    x-kubernetes-preserve-unknown-fields: true
                   replicas:
                     type: integer
                   resources:
@@ -2726,6 +2740,7 @@ spec:
                       readinessProbePath:
                         description: |-
                           ReadinessProbePath overrides the HTTP path used by the Workbench readiness probe.
+                          Superseded by probes.readiness.httpGet.path, which wins when both are set; kept so existing Sites keep working.
                           Defaults to "/health-check". The probe is unauthenticated; any override must point to
                           an endpoint that does not require auth and returns a 2xx-3xx status, otherwise the pod
                           will never become ready. Must start with "/".
@@ -3110,11 +3125,19 @@ spec:
                         description: |-
                           Version pins a specific Positron Pro version for sessions. When set,
                           team-operator attaches the posit/workbench-positron-init:<version>
-                          init container to session pods and points positron.conf `exe` at the
-                          delivered binary. When empty, Workbench uses its bundled Positron.
+                          init container to session pods and the Workbench server pod and
+                          points positron.conf `exe` at the delivered binary. When empty,
+                          Workbench uses its bundled Positron.
                           Setting Exe explicitly suppresses the auto-derived path.
                         type: string
                     type: object
+                  probes:
+                    description: |-
+                      Probes configures the startup, readiness and liveness probes of the Workbench server container. Each is
+                      merged over the operator's default: fields that are set win, the rest keep the default.
+                      The Site CRD leaves this schemaless to stay under the 256 KiB client-side apply limit; the field is validated
+                      when it is copied to the product resource.
+                    x-kubernetes-preserve-unknown-fields: true
                   replicas:
                     type: integer
                   resources:
