@@ -152,7 +152,7 @@ func (r *SiteReconciler) provisionSubDirectoryCreator(ctx context.Context, req c
 							Containers: []v1.Container{
 								{
 									Name:  "subdir-maker",
-									Image: "docker.io/posit/workbench:ubuntu-22.04",
+									Image: "ghcr.io/posit-dev/workbench:ubuntu-22.04",
 									Command: []string{
 										"/subdir-provisioner.sh",
 									},

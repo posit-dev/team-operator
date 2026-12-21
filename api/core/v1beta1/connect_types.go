@@ -18,10 +18,10 @@ import (
 	v1 "sigs.k8s.io/secrets-store-csi-driver/apis/v1"
 )
 
-// DefaultRuntimeImageRepo is the default container image repository for Connect runtime images.
-// The rstudio/* images (ghcr.io/rstudio/content-pro) stop being published at the end of 2026; set
-// repo explicitly to keep using them.
-const DefaultRuntimeImageRepo = "docker.io/posit/connect-content"
+// DefaultRuntimeImageRepo is the default container image repository for Connect runtime images. It holds the same
+// images as docker.io/posit/connect-content. The rstudio/* images (ghcr.io/rstudio/content-pro) stop being published
+// at the end of 2026.
+const DefaultRuntimeImageRepo = "ghcr.io/posit-dev/connect-content"
 
 // ConnectRuntimeImageSpec defines a runtime image for Connect off-host execution
 type ConnectRuntimeImageSpec struct {
@@ -41,11 +41,13 @@ type ConnectRuntimeImageSpec struct {
 	// +kubebuilder:validation:MinLength=1
 	QuartoVersion string `json:"quartoVersion"`
 
-	// Repo is the container image repository (e.g., "docker.io/posit/connect-content").
-	// For docker.io/posit/connect-content the tag is "R<rVersion>-python<pyVersion>-<os>" (for example
-	// R4.6.2-python3.15.3-ubuntu-24.04) and osVersion "ubuntu2204" is written "ubuntu-22.04". Other
-	// repositories keep the older "r<rVersion>-py<pyVersion>-<osVersion>" tag.
-	// +kubebuilder:default="docker.io/posit/connect-content"
+	// Repo is the container image repository (e.g., "ghcr.io/posit-dev/connect-content").
+	// For ghcr.io/posit-dev/connect-content and docker.io/posit/connect-content the tag is
+	// "R<rVersion>-python<pyVersion>-<os>" (for example R4.6.2-python3.15.3-ubuntu-24.04) and osVersion
+	// "ubuntu2204" is written "ubuntu-22.04". Other repositories keep the older
+	// "r<rVersion>-py<pyVersion>-<osVersion>" tag. The old default, ghcr.io/rstudio/content-pro, is read as the new
+	// default: R and Python pairs it published move to the closest posit image.
+	// +kubebuilder:default="ghcr.io/posit-dev/connect-content"
 	// +optional
 	Repo string `json:"repo,omitempty"`
 }
@@ -58,16 +60,17 @@ func (s *ConnectRuntimeImageSpec) ToProductDefinition() product.ConnectRuntimeIm
 
 // ResolveProductDefinition is ToProductDefinition that also reports whether the legacy runtime mapping
 // recognised the R and Python pair (see product.MapLegacyRuntime). It is false only for an Ubuntu 22.04 pair on
-// the default repository that matches no published image.
+// a posit connect-content repository that matches no published image.
 func (s *ConnectRuntimeImageSpec) ResolveProductDefinition() (product.ConnectRuntimeImageDefinition, bool) {
 	repo := s.Repo
-	useDefault := repo == ""
-	if useDefault {
+	// The API server stores the CRD default on every object, so an object created before the default changed
+	// carries the old default repository. It is going away, so it is read the same as an omitted repo.
+	if repo == "" || repo == product.LegacyContentRepo {
 		repo = DefaultRuntimeImageRepo
 	}
 	def := s.toDefinition(repo)
-	if useDefault {
-		// the old default repository is going away: move the pairs it published to their closest new image
+	if product.IsPositContentRepo(repo) {
+		// move the pairs the old repository published to their closest posit image
 		return product.MapLegacyRuntime(def)
 	}
 	return def, true
@@ -361,7 +364,7 @@ func (c *Connect) OwnerReferencesForChildren() []metav1.OwnerReference {
 	}
 }
 
-// DefaultRuntimeYAML lists the default content images: docker.io/posit/connect-content tags that exist for
+// DefaultRuntimeYAML lists the default content images: ghcr.io/posit-dev/connect-content tags that exist for
 // Ubuntu 22.04 (the tag carries the exact R and Python versions; the Quarto versions are the ones inside).
 func (c *Connect) DefaultRuntimeYAML() (string, error) {
 	def := product.ConnectRuntimeDefinition{
@@ -1030,7 +1033,7 @@ func (c *Connect) CreateSessionVolumeFactory(ctx context.Context) *product.Multi
 }
 
 // contentInitRepo is the repository of the Connect content init image.
-const contentInitRepo = "docker.io/posit/connect-content-init"
+const contentInitRepo = "ghcr.io/posit-dev/connect-content-init"
 
 // fallbackContentInitTag is used when the Connect image tag does not say which version it is. Pinning it is
 // acceptable because it only applies to an image tag with no version in it (for example "ubuntu-24.04"); every

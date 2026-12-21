@@ -183,15 +183,15 @@ spec:
 
   # Products to deploy
   workbench:
-    image: docker.io/posit/workbench:2026.11.1-ubuntu-24.04-std
+    image: ghcr.io/posit-dev/workbench:2026.11.1-ubuntu-24.04-std
     replicas: 1
 
   connect:
-    image: docker.io/posit/connect:2026.12.0-ubuntu-24.04
+    image: ghcr.io/posit-dev/connect:2026.12.0-ubuntu-24.04
     replicas: 1
 
   packageManager:
-    image: docker.io/posit/package-manager:2026.11.2-ubuntu-24.04-std
+    image: ghcr.io/posit-dev/package-manager:2026.11.2-ubuntu-24.04-std
     replicas: 1
 ```
 
