@@ -1,2 +1,1 @@
-# roborev per-repo configuration
-agent = "claude-code"
+# Leave the agent unset so each contributor can use their own roboRev defaults.
