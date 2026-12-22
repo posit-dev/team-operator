@@ -113,7 +113,7 @@ func TestPackageManagerReconciler_DeploymentHasProbes(t *testing.T) {
 		},
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, UID: "pm-probes-uid"},
 		Spec: positcov1beta1.PackageManagerSpec{
-			Image: "ghcr.io/rstudio/rstudio-pm:test",
+			Image: "docker.io/posit/package-manager:test",
 			Secret: positcov1beta1.SecretConfig{
 				Type: product.SiteSecretKubernetes,
 			},
@@ -176,7 +176,7 @@ func TestPackageManagerReconciler_DefaultResources(t *testing.T) {
 		},
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, UID: "pm-default-resources-uid"},
 		Spec: positcov1beta1.PackageManagerSpec{
-			Image: "ghcr.io/rstudio/rstudio-pm:test",
+			Image: "docker.io/posit/package-manager:test",
 			Secret: positcov1beta1.SecretConfig{
 				Type: product.SiteSecretKubernetes,
 			},
@@ -240,7 +240,7 @@ func TestPackageManagerReconciler_ResourcesOverride(t *testing.T) {
 		},
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, UID: "pm-resources-override-uid"},
 		Spec: positcov1beta1.PackageManagerSpec{
-			Image: "ghcr.io/rstudio/rstudio-pm:test",
+			Image: "docker.io/posit/package-manager:test",
 			Secret: positcov1beta1.SecretConfig{
 				Type: product.SiteSecretKubernetes,
 			},
@@ -302,7 +302,7 @@ func TestPackageManagerReconciler_TopologySpreadConstraints(t *testing.T) {
 		},
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, UID: "pm-topology-spread-uid"},
 		Spec: positcov1beta1.PackageManagerSpec{
-			Image: "ghcr.io/rstudio/rstudio-pm:test",
+			Image: "docker.io/posit/package-manager:test",
 			Secret: positcov1beta1.SecretConfig{
 				Type: product.SiteSecretKubernetes,
 			},
@@ -370,7 +370,7 @@ func TestPackageManagerReconciler_TopologySpreadConstraintsExplicitSelector(t *t
 		},
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, UID: "pm-topology-spread-explicit-uid"},
 		Spec: positcov1beta1.PackageManagerSpec{
-			Image: "ghcr.io/rstudio/rstudio-pm:test",
+			Image: "docker.io/posit/package-manager:test",
 			Secret: positcov1beta1.SecretConfig{
 				Type: product.SiteSecretKubernetes,
 			},
@@ -443,7 +443,7 @@ func TestPackageManagerReconciler_EnvVars(t *testing.T) {
 		},
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, UID: "pm-env-vars-uid"},
 		Spec: positcov1beta1.PackageManagerSpec{
-			Image: "ghcr.io/rstudio/rstudio-pm:test",
+			Image: "docker.io/posit/package-manager:test",
 			Secret: positcov1beta1.SecretConfig{
 				Type: product.SiteSecretKubernetes,
 			},
@@ -467,7 +467,7 @@ func TestPackageManagerReconciler_EnvVars(t *testing.T) {
 }
 
 // TestPackageManagerReconciler_DefaultCommand verifies that when Spec.Command/Spec.Args
-// are unset, the rendered rspm container falls back to the legacy tini wrapper, so
+// are unset, the rendered rspm container uses the image's own entrypoint, so
 // upgrading the operator doesn't change the behavior of existing deployments.
 func TestPackageManagerReconciler_DefaultCommand(t *testing.T) {
 	ctx := context.Background()
@@ -495,7 +495,7 @@ func TestPackageManagerReconciler_DefaultCommand(t *testing.T) {
 		},
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, UID: "pm-default-command-uid"},
 		Spec: positcov1beta1.PackageManagerSpec{
-			Image: "ghcr.io/rstudio/rstudio-pm:test",
+			Image: "docker.io/posit/package-manager:test",
 			Secret: positcov1beta1.SecretConfig{
 				Type: product.SiteSecretKubernetes,
 			},
@@ -513,8 +513,8 @@ func TestPackageManagerReconciler_DefaultCommand(t *testing.T) {
 	require.NoError(t, err)
 
 	container := dep.Spec.Template.Spec.Containers[0]
-	assert.Equal(t, []string{"tini", "--"}, container.Command, "Command should default to the legacy tini wrapper")
-	assert.Equal(t, []string{"/usr/local/bin/startup.sh"}, container.Args, "Args should default to the legacy tini wrapper")
+	assert.Empty(t, container.Command, "Command should be left to the image (the posit/* images have no tini)")
+	assert.Empty(t, container.Args, "Args should be left to the image")
 }
 
 // TestPackageManagerReconciler_CommandOverride verifies that explicit
@@ -545,7 +545,7 @@ func TestPackageManagerReconciler_CommandOverride(t *testing.T) {
 		},
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, UID: "pm-command-override-uid"},
 		Spec: positcov1beta1.PackageManagerSpec{
-			Image: "ghcr.io/rstudio/rstudio-pm:test",
+			Image: "docker.io/posit/package-manager:test",
 			Secret: positcov1beta1.SecretConfig{
 				Type: product.SiteSecretKubernetes,
 			},
@@ -598,7 +598,7 @@ func TestPackageManagerReconciler_SleepOverridesCommand(t *testing.T) {
 		},
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, UID: "pm-sleep-overrides-command-uid"},
 		Spec: positcov1beta1.PackageManagerSpec{
-			Image: "ghcr.io/rstudio/rstudio-pm:test",
+			Image: "docker.io/posit/package-manager:test",
 			Secret: positcov1beta1.SecretConfig{
 				Type: product.SiteSecretKubernetes,
 			},
@@ -631,7 +631,7 @@ func newPMForTSC(ns, name string) *positcov1beta1.PackageManager {
 		},
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, UID: types.UID(name + "-uid")},
 		Spec: positcov1beta1.PackageManagerSpec{
-			Image: "ghcr.io/rstudio/rstudio-pm:test",
+			Image: "docker.io/posit/package-manager:test",
 			Secret: positcov1beta1.SecretConfig{
 				Type: product.SiteSecretKubernetes,
 			},

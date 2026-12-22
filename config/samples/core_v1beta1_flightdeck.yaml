@@ -8,7 +8,7 @@ metadata:
     app.kubernetes.io/managed-by: team-operator
 spec:
   siteName: example
-  image: ghcr.io/rstudio/flightdeck:latest
+  image: docker.io/posit/ptd-flightdeck:latest
   imagePullPolicy: IfNotPresent
   port: 8080
   replicas: 1
