@@ -238,7 +238,17 @@ jobs:
           CHART_VERSION="0.0.0-adhoc.${GITHUB_SHA:0:7}"
           helm registry login ghcr.io --username "${{ github.actor }}" --password "${{ secrets.GITHUB_TOKEN }}"
           helm package dist/chart --version "${CHART_VERSION}"
-          helm push "team-operator-${CHART_VERSION}.tgz" oci://ghcr.io/posit-dev/charts
+          # GHCR sometimes fails the upload with 'failed to perform "Tag" on destination: not found'
+          for attempt in 1 2 3 4 5; do
+            if helm push "team-operator-${CHART_VERSION}.tgz" oci://ghcr.io/posit-dev/charts; then
+              break
+            fi
+            if [ "${attempt}" -eq 5 ]; then
+              echo "::error::helm push failed after ${attempt} attempts"
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
           echo "chart-version=${CHART_VERSION}" >> $GITHUB_OUTPUT
         id: adhoc-chart
 
