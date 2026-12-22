@@ -533,7 +533,7 @@ spec:
 
 ### User and Group Lookup (NSS)
 
-The operator does not write `/etc/rstudio/workbench_nss.conf`. Workbench creates its own `workbench-nss.conf`, which uses the local unix socket. To override this, set `workbench_nss.conf` in the session config. This setting exists only on a `Workbench` resource, not on a `Site`. The operator then writes and mounts the file with the address you give:
+By default, the operator does not write `/etc/rstudio/workbench-nss.conf`. Workbench creates this file itself and uses the local unix socket. To override this, set `workbench_nss.conf` (with an underscore) in the session config. This setting exists only on a `Workbench` resource, not on a `Site`. The operator then mounts `/etc/rstudio/workbench-nss.conf` (with a hyphen, the name Workbench reads) with the address you give:
 
 ```yaml
 spec:

@@ -1501,6 +1501,28 @@ func TestWorkbenchConfig_ProfilesAdditionalConfigsAreKept(t *testing.T) {
 		require.Less(t, strings.Index(res[file], "[*]"), strings.Index(res[file], "[@power-users]"))
 	})
 
+	t.Run("server content is kept when the session config sets the same file", func(t *testing.T) {
+		wb := WorkbenchConfig{
+			WorkbenchIniConfig: WorkbenchIniConfig{
+				AdditionalConfigs: map[string]string{file: extra},
+			},
+			WorkbenchSessionIniConfig: WorkbenchSessionIniConfig{
+				AdditionalConfigs: map[string]string{file: "[@session-only]\nmax-cpus=2\n"},
+			},
+			WorkbenchProfilesConfig: WorkbenchProfilesConfig{
+				LauncherKubernetesProfiles: map[string]WorkbenchLauncherKubernetesProfilesConfigSection{
+					"*": {DefaultCpus: "1"},
+				},
+			},
+		}
+
+		res, err := wb.GenerateConfigmap()
+		require.NoError(t, err)
+		require.Contains(t, res[file], "default-cpus=1")
+		require.Contains(t, res[file], extra)
+		require.NotContains(t, res[file], "[@session-only]")
+	})
+
 	t.Run("kept without typed profiles", func(t *testing.T) {
 		wb := WorkbenchConfig{
 			WorkbenchIniConfig: WorkbenchIniConfig{

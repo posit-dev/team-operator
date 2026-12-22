@@ -674,12 +674,13 @@ func (w *Workbench) CreateVolumeFactory(cfg *WorkbenchConfig) *product.VolumeFac
 			ReadOnly:  true,
 		},
 	}
-	// if configured... mount workbench_nss.conf
+	// if configured... mount workbench-nss.conf. The CRD field and ConfigMap key use an underscore; Workbench only
+	// reads the name with a hyphen.
 	if cfg.WorkbenchSessionIniConfig.WorkbenchNss != nil && cfg.WorkbenchSessionIniConfig.WorkbenchNss.ServerAddress != "" {
 		configVolumeMounts = append(
 			configVolumeMounts,
 			&product.VolumeMountDef{
-				MountPath: "/etc/rstudio/workbench_nss.conf",
+				MountPath: "/etc/rstudio/workbench-nss.conf",
 				SubPath:   "workbench_nss.conf",
 				ReadOnly:  true,
 			},
