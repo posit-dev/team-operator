@@ -244,7 +244,9 @@ func TestWorkbench_CreateVolumeFactory_NssMount(t *testing.T) {
 	w := &Workbench{ObjectMeta: v1.ObjectMeta{Name: "nss", Namespace: "ns"}}
 	hasNssMount := func(cfg *WorkbenchConfig) bool {
 		for _, vm := range w.CreateVolumeFactory(cfg).VolumeMounts() {
-			if vm.MountPath == "/etc/rstudio/workbench_nss.conf" {
+			assert.NotEqual(t, "/etc/rstudio/workbench_nss.conf", vm.MountPath, "Workbench does not read this name")
+			// SubPath must match the ConfigMap key, which comes from the CRD field name
+			if vm.MountPath == "/etc/rstudio/workbench-nss.conf" && vm.SubPath == "workbench_nss.conf" {
 				return true
 			}
 		}
