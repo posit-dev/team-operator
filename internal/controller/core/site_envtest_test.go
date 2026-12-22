@@ -186,6 +186,38 @@ var _ = Describe("Site Controller (envtest)", func() {
 				Expect(k8sClient.Delete(ctx, valid)).To(Succeed())
 			})
 		})
+		It("Should map legacy runtime pairs after the API server fills in the repo default", func() {
+			// The repo field has a CRD default, so a stored object never has an empty repo: the mapping has to
+			// recognise the defaulted value (and the old default an existing object still stores).
+			for name, repo := range map[string]string{
+				"runtime-repo-omitted": "",
+				"runtime-repo-legacy":  "ghcr.io/rstudio/content-pro",
+			} {
+				connect := &corev1beta1.Connect{
+					ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "posit-team"},
+					Spec: corev1beta1.ConnectSpec{
+						Replicas: 1,
+						AdditionalRuntimeImages: []corev1beta1.ConnectRuntimeImageSpec{{
+							RVersion: "4.4.1", PyVersion: "3.12.4", OSVersion: "ubuntu2204", QuartoVersion: "1.4.557", Repo: repo,
+						}},
+					},
+				}
+				Expect(k8sClient.Create(ctx, connect)).To(Succeed())
+				DeferCleanup(func() {
+					Expect(k8sClient.Delete(ctx, connect)).To(Succeed())
+				})
+
+				stored := &corev1beta1.Connect{}
+				Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name, Namespace: "posit-team"}, stored)).To(Succeed())
+				Expect(stored.Spec.AdditionalRuntimeImages[0].Repo).NotTo(BeEmpty(), name)
+
+				runtimeYAML, err := stored.DefaultRuntimeYAML()
+				Expect(err).NotTo(HaveOccurred())
+				Expect(runtimeYAML).NotTo(ContainSubstring("R4.4.1-python3.12.4"), name)
+				Expect(runtimeYAML).NotTo(ContainSubstring("r4.4.1-py3.12.4"), name)
+				Expect(stored.UnrecognisedRuntimeImages()).To(BeEmpty(), name)
+			}
+		})
 	})
 
 	Context("When testing Workbench CRD", func() {

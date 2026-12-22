@@ -123,7 +123,7 @@ spec:
     imagePullPolicy: IfNotPresent
 
     # Session image for content execution (init container)
-    sessionImage: "ghcr.io/rstudio/rstudio-connect-content-init:ubuntu2204-2024.06.0"
+    sessionImage: "ghcr.io/posit-dev/connect-content-init:2026.12.0"
 ```
 
 **Important:** The `sessionImage` is used as an init container in content execution jobs. It prepares the runtime environment before content runs.
@@ -522,39 +522,39 @@ spec:
 
 ### Session Images (Runtime Configuration)
 
-Connect uses runtime images for content execution. The default runtime.yaml includes two image configurations:
+Connect uses runtime images for content execution. The default repository is `ghcr.io/posit-dev/connect-content`, whose tags look like `R4.4.3-python3.12.15-ubuntu-22.04` (`osVersion: ubuntu2204` is written `ubuntu-22.04`; the R and Python versions must be ones that are published). The same images are on Docker Hub as `docker.io/posit/connect-content`. The older `ghcr.io/rstudio/content-pro` images stop being published at the end of 2026. A runtime image with no `repo`, or with `repo: ghcr.io/rstudio/content-pro`, moves to the closest `ghcr.io/posit-dev/connect-content` image (same R and Python minor, newest patch). Kubernetes stores the old default on objects created before this change, so the operator cannot tell an explicit `ghcr.io/rstudio/content-pro` from a stored default. R before 4.2 and Ubuntu 18.04 have no new image and stay on the old repository. To use your own image, set `repo` to any other repository; it keeps the `r4.4.1-py3.12.4-ubuntu2204` tag format. The default runtime.yaml includes three image configurations (the first two are shown):
 
 ```yaml
 # Default runtime images (auto-generated)
 name: Kubernetes
 images:
-  - name: ghcr.io/rstudio/content-pro:r4.4.1-py3.12.4-ubuntu2204
+  - name: ghcr.io/posit-dev/connect-content:R4.4.3-python3.12.15-ubuntu-22.04
     python:
       installations:
-        - path: /opt/python/3.12.4/bin/python3
-          version: "3.12.4"
+        - path: /opt/python/3.12.15/bin/python3
+          version: "3.12.15"
     r:
       installations:
-        - path: /opt/R/4.4.1/bin/R
-          version: "4.4.1"
+        - path: /opt/R/4.4.3/bin/R
+          version: "4.4.3"
     quarto:
       installations:
-        - path: /opt/quarto/1.4.557/bin/quarto
-          version: "1.4.557"
+        - path: /opt/quarto/1.10.18/bin/quarto
+          version: "1.10.18"
 
-  - name: ghcr.io/rstudio/content-pro:r4.2.2-py3.11.3-ubuntu2204
+  - name: ghcr.io/posit-dev/connect-content:R4.2.3-python3.11.16-ubuntu-22.04
     python:
       installations:
-        - path: /opt/python/3.11.3/bin/python3
-          version: "3.11.3"
+        - path: /opt/python/3.11.16/bin/python3
+          version: "3.11.16"
     r:
       installations:
-        - path: /opt/R/4.2.2/bin/R
-          version: "4.2.2"
+        - path: /opt/R/4.2.3/bin/R
+          version: "4.2.3"
     quarto:
       installations:
-        - path: /opt/quarto/1.3.340/bin/quarto
-          version: "1.3.340"
+        - path: /opt/quarto/1.10.18/bin/quarto
+          version: "1.10.18"
 ```
 
 **Custom Runtime Images:** To add custom runtime images, modify the Connect CR directly (advanced use case) or use the Connect admin interface after deployment.
@@ -1034,7 +1034,7 @@ spec:
   connect:
     image: ghcr.io/posit-dev/connect:ubuntu22-2024.10.0
     replicas: 2
-    sessionImage: ghcr.io/rstudio/rstudio-connect-content-init:gpu-ubuntu2204-2024.06.0
+    sessionImage: ghcr.io/posit-dev/connect-content-init:2026.12.0
 
     license:
       type: FILE

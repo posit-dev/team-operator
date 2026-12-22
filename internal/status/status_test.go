@@ -24,22 +24,27 @@ func TestExtractVersion(t *testing.T) {
 	}{
 		{
 			name:     "image with tag",
-			image:    "ghcr.io/rstudio/rstudio-connect:2024.06.0",
+			image:    "docker.io/posit/connect:2024.06.0",
 			expected: "2024.06.0",
 		},
 		{
+			name:     "posit image with os suffix keeps the whole tag",
+			image:    "docker.io/posit/connect:2026.12.0-ubuntu-24.04",
+			expected: "2026.12.0-ubuntu-24.04",
+		},
+		{
 			name:     "image with latest tag returns empty",
-			image:    "ghcr.io/rstudio/rstudio-connect:latest",
+			image:    "docker.io/posit/connect:latest",
 			expected: "",
 		},
 		{
 			name:     "image with digest only",
-			image:    "ghcr.io/rstudio/rstudio-connect@sha256:abc123",
+			image:    "docker.io/posit/connect@sha256:abc123",
 			expected: "",
 		},
 		{
 			name:     "image with tag and digest",
-			image:    "ghcr.io/rstudio/rstudio-connect:2024.06.0@sha256:abc123",
+			image:    "docker.io/posit/connect:2024.06.0@sha256:abc123",
 			expected: "2024.06.0",
 		},
 		{
@@ -54,7 +59,7 @@ func TestExtractVersion(t *testing.T) {
 		},
 		{
 			name:     "no tag",
-			image:    "ghcr.io/rstudio/rstudio-connect",
+			image:    "docker.io/posit/connect",
 			expected: "",
 		},
 		{

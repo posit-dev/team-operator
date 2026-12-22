@@ -470,6 +470,9 @@ func (r *ConnectReconciler) ensureDeployedService(ctx context.Context, req ctrl.
 
 		// add runtime configuration when using off-host execution
 		if c.Spec.OffHostExecution {
+			for _, pair := range c.UnrecognisedRuntimeImages() {
+				l.Info("WARNING: additional runtime image is not a pair the legacy mapping knows and probably names a tag that does not exist", "image", pair)
+			}
 			if runtimeYaml, err := c.DefaultRuntimeYAML(); err != nil {
 				return ctrl.Result{}, err
 			} else {

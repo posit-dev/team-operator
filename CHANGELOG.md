@@ -1,3 +1,17 @@
+## [1.35.3](https://github.com/posit-dev/team-operator/compare/v1.35.2...v1.35.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* handle database port when reconciling keycloak database ([#189](https://github.com/posit-dev/team-operator/issues/189)) ([5aeb79c](https://github.com/posit-dev/team-operator/commit/5aeb79c97cef235bd6aa1eb95415fca17df018cd))
+
+## [1.35.2](https://github.com/posit-dev/team-operator/compare/v1.35.1...v1.35.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* move v1 defaults off the rstudio/* images ([#186](https://github.com/posit-dev/team-operator/issues/186)) ([d56eacc](https://github.com/posit-dev/team-operator/commit/d56eaccf9e86ea328baabff1db6d2b49194839d9))
+
 ## [1.35.1](https://github.com/posit-dev/team-operator/compare/v1.35.0...v1.35.1) (2026-12-17)
 
 
