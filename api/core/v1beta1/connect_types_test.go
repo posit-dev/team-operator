@@ -329,10 +329,14 @@ func TestCreateSecretVolumeFactory_NoSmtpKubernetes(t *testing.T) {
 			},
 		},
 	}
-	v := con.CreateSecretVolumeFactory(&ConnectConfig{Server: &ConnectServerConfig{}})
-
-	for _, e := range v.EnvVars() {
-		assert.NotContains(t, e.Name, "CONNECT_SMTP_")
+	for name, cfg := range map[string]*ConnectConfig{
+		"no email provider": {Server: &ConnectServerConfig{}},
+		"no server section": {},
+	} {
+		v := con.CreateSecretVolumeFactory(cfg)
+		for _, e := range v.EnvVars() {
+			assert.NotContains(t, e.Name, "CONNECT_SMTP_", name)
+		}
 	}
 }
 
