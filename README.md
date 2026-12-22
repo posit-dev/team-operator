@@ -51,7 +51,7 @@ Flightdeck can be configured through the Site spec under `spec.flightdeck`:
 ```yaml
 spec:
   flightdeck:
-    image: ghcr.io/rstudio/flightdeck:latest
+    image: docker.io/posit/ptd-flightdeck:latest
     replicas: 1
     featureEnabler:
       showConfig: false    # Enable /config page
@@ -183,15 +183,15 @@ spec:
 
   # Products to deploy
   workbench:
-    image: ghcr.io/rstudio/rstudio-workbench-daily:latest
+    image: ghcr.io/posit-dev/workbench:2026.11.1-ubuntu-24.04-std
     replicas: 1
 
   connect:
-    image: ghcr.io/rstudio/rstudio-connect-daily:latest
+    image: ghcr.io/posit-dev/connect:2026.12.0-ubuntu-24.04
     replicas: 1
 
   packageManager:
-    image: ghcr.io/rstudio/rstudio-pm-daily:latest
+    image: ghcr.io/posit-dev/package-manager:2026.11.2-ubuntu-24.04-std
     replicas: 1
 ```
 

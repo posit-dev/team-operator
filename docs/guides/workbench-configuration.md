@@ -657,17 +657,26 @@ spec:
 #### Pinning a Positron Pro version
 
 Set `positronConfig.version` to pin a specific Positron Pro release for
-sessions. When set, team-operator:
+sessions and the Workbench server pod. When set, team-operator:
 
 - Writes the three `launcher-positron-init-container-*` keys to
   `rserver.conf` so Workbench's Launcher attaches the
   `posit/workbench-positron-init:<version>` init container to every
   session pod (delivering the pinned binary onto a shared volume).
+- Adds the same `positron-init` init container to the Workbench server
+  pod and mounts its output at
+  `/usr/lib/rstudio-server/bin/positron-server/<version>`, so the
+  server serves browser assets from the same build the sessions run.
+  Without this, the server serves its bundled Positron's assets and
+  sessions fail with "The editor failed to load".
 - Auto-derives `positronConfig.exe` to
   `/usr/lib/rstudio-server/bin/positron-server/<version>/bin/positron-server`
   (the path the init container delivers to). Setting `exe` explicitly
   always wins — your override is preserved.
 - Leaves Workbench using its bundled Positron when `version` is empty.
+
+Workbench ignores a configured `exe` older than its bundled Positron, so
+pin a version at least as new as the one bundled in your Workbench image.
 
 ```yaml
 spec:

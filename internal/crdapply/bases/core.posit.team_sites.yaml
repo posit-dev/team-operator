@@ -380,9 +380,14 @@ spec:
                           minLength: 1
                           type: string
                         repo:
-                          default: ghcr.io/rstudio/content-pro
-                          description: Repo is the container image repository (e.g.,
-                            "ghcr.io/rstudio/content-pro")
+                          default: ghcr.io/posit-dev/connect-content
+                          description: |-
+                            Repo is the container image repository (e.g., "ghcr.io/posit-dev/connect-content").
+                            For ghcr.io/posit-dev/connect-content and docker.io/posit/connect-content the tag is
+                            "R<rVersion>-python<pyVersion>-<os>" (for example R4.6.2-python3.15.3-ubuntu-24.04) and osVersion
+                            "ubuntu2204" is written "ubuntu-22.04". Other repositories keep the older
+                            "r<rVersion>-py<pyVersion>-<osVersion>" tag. The old default, ghcr.io/rstudio/content-pro, is read as the new
+                            default: R and Python pairs it published move to the closest posit image.
                           type: string
                       required:
                       - osVersion
@@ -3101,8 +3106,9 @@ spec:
                         description: |-
                           Version pins a specific Positron Pro version for sessions. When set,
                           team-operator attaches the posit/workbench-positron-init:<version>
-                          init container to session pods and points positron.conf `exe` at the
-                          delivered binary. When empty, Workbench uses its bundled Positron.
+                          init container to session pods and the Workbench server pod and
+                          points positron.conf `exe` at the delivered binary. When empty,
+                          Workbench uses its bundled Positron.
                           Setting Exe explicitly suppresses the auto-derived path.
                         type: string
                     type: object

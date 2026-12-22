@@ -304,7 +304,7 @@ func TestConnect_DefaultRuntimeYAML(t *testing.T) {
 
 	repo, _, ok := strings.Cut(parsedRuntimeYaml.Images[0].Name, ":")
 	r.True(ok)
-	r.Equal(repo, "ghcr.io/rstudio/content-pro")
+	r.Equal(repo, "ghcr.io/posit-dev/connect-content")
 }
 
 func TestConnect_DefaultRuntimeYAML_WithAdditionalImages(t *testing.T) {
@@ -322,7 +322,7 @@ func TestConnect_DefaultRuntimeYAML_WithAdditionalImages(t *testing.T) {
 					PyVersion:     "3.14.0",
 					OSVersion:     "ubuntu2204",
 					QuartoVersion: "1.9.0",
-					Repo:          "ghcr.io/rstudio/content-pro",
+					Repo:          "registry.example.com/custom/content",
 				},
 			},
 		},
@@ -376,7 +376,7 @@ func TestConnect_DefaultRuntimeYAML_AdditionalImagesDefaultRepo(t *testing.T) {
 
 	// Verify it uses default repo
 	lastImage := parsedRuntimeYaml.Images[3]
-	r.Contains(lastImage.Name, "ghcr.io/rstudio/content-pro:")
+	r.Contains(lastImage.Name, "ghcr.io/posit-dev/connect-content:")
 }
 
 func TestConnect_DefaultRuntimeYAML_AdditionalImageInvalid(t *testing.T) {
@@ -588,4 +588,53 @@ func TestConnect_SiteSessionSecretProviderClass(t *testing.T) {
 
 	// TODO: note that a secret like "secret://site-session//a-key" would look for "/a-key" in the secret
 	//   this is currently untested behavior, but should be courtesy of TrimPrefix
+}
+
+func TestDefaultContentInitImage(t *testing.T) {
+	r := require.New(t)
+	r.Equal("ghcr.io/posit-dev/connect-content-init:2026.12.0", DefaultContentInitImage("docker.io/posit/connect:2026.12.0-ubuntu-24.04"))
+	r.Equal("ghcr.io/posit-dev/connect-content-init:2026.12.0", DefaultContentInitImage("docker.io/posit/connect:2026.12.0-ubuntu-24.04-std"))
+	r.Equal("ghcr.io/posit-dev/connect-content-init:2026.12.0", DefaultContentInitImage("docker.io/posit/connect:2026.12.0"))
+	r.Equal("ghcr.io/posit-dev/connect-content-init:2024.06.0", DefaultContentInitImage("ghcr.io/rstudio/rstudio-connect:ubuntu2204-2024.06.0"))
+	r.Equal("ghcr.io/posit-dev/connect-content-init:2026.12.0", DefaultContentInitImage("docker.io/posit/connect:2026.12.0-ubuntu-24.04@sha256:abc"))
+	// no usable version in the tag
+	r.Equal("ghcr.io/posit-dev/connect-content-init:"+fallbackContentInitTag, DefaultContentInitImage("docker.io/posit/connect:ubuntu-24.04"))
+	r.Equal("ghcr.io/posit-dev/connect-content-init:"+fallbackContentInitTag, DefaultContentInitImage(""))
+}
+
+func TestUnrecognisedRuntimeImages(t *testing.T) {
+	c := &Connect{Spec: ConnectSpec{AdditionalRuntimeImages: []ConnectRuntimeImageSpec{
+		{RVersion: "4.4.1", PyVersion: "3.12.4", OSVersion: "ubuntu2204", QuartoVersion: "1.4.557"},
+		{RVersion: "4.4.9", PyVersion: "3.12.99", OSVersion: "ubuntu2204", QuartoVersion: "1.4.557"},
+		{RVersion: "4.4.9", PyVersion: "3.12.99", OSVersion: "ubuntu2204", QuartoVersion: "1.4.557", Repo: "example.com/x"},
+	}}}
+	require.Equal(t, []string{"R4.4.9 Python3.12.99 ubuntu2204"}, c.UnrecognisedRuntimeImages())
+}
+
+func TestConnectRuntimeImageSpec_LegacyRepoIsMapped(t *testing.T) {
+	r := require.New(t)
+
+	// Objects created before the default changed store the old default repository, so it maps like an omitted repo.
+	for _, repo := range []string{"", "ghcr.io/rstudio/content-pro", "ghcr.io/posit-dev/connect-content", "docker.io/posit/connect-content"} {
+		spec := ConnectRuntimeImageSpec{RVersion: "4.4.1", PyVersion: "3.12.4", OSVersion: "ubuntu2204", QuartoVersion: "1.4.557", Repo: repo}
+		def, ok := spec.ResolveProductDefinition()
+		r.True(ok, repo)
+		want := "ghcr.io/posit-dev/connect-content:R4.4.3-python3.12.15-ubuntu-22.04"
+		if repo == "docker.io/posit/connect-content" {
+			want = "docker.io/posit/connect-content:R4.4.3-python3.12.15-ubuntu-22.04"
+		}
+		r.Equal(want, def.MustGenerateImageEntry().Name, repo)
+	}
+
+	// R before 4.2 has no posit image and stays on the old repository.
+	spec := ConnectRuntimeImageSpec{RVersion: "4.1.3", PyVersion: "3.10.11", OSVersion: "ubuntu2204", QuartoVersion: "1.3.340", Repo: "ghcr.io/rstudio/content-pro"}
+	def, ok := spec.ResolveProductDefinition()
+	r.True(ok)
+	r.Equal("ghcr.io/rstudio/content-pro:r4.1.3-py3.10.11-ubuntu2204", def.MustGenerateImageEntry().Name)
+
+	// Any other repository is used as given.
+	spec = ConnectRuntimeImageSpec{RVersion: "4.4.1", PyVersion: "3.12.4", OSVersion: "ubuntu2204", QuartoVersion: "1.4.557", Repo: "registry.example.com/custom/content"}
+	def, ok = spec.ResolveProductDefinition()
+	r.True(ok)
+	r.Equal("registry.example.com/custom/content:r4.4.1-py3.12.4-ubuntu2204", def.MustGenerateImageEntry().Name)
 }
