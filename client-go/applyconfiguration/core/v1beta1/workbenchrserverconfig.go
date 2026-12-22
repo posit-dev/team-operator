@@ -42,7 +42,7 @@ type WorkbenchRServerConfigApplyConfiguration struct {
 	LauncherSessionsInitContainerImageTag  *string  `json:"launcher-sessions-init-container-image-tag,omitempty"`
 	LauncherSessionsContainerImage         *string  `json:"launcher-sessions-container-image,omitempty"`
 	PositPackageManagerUrl                 *string  `json:"posit-package-manager-url,omitempty"`
-	RsessionWhich                          *string  `json:"rsession-which,omitempty"`
+	RsessionWhichR                         *string  `json:"rsession-which-r,omitempty"`
 	LauncherPositronInitContainerEnabled   *int     `json:"launcher-positron-init-container-enabled,omitempty"`
 	LauncherPositronInitContainerImageName *string  `json:"launcher-positron-init-container-image-name,omitempty"`
 	LauncherPositronInitContainerImageTag  *string  `json:"launcher-positron-init-container-image-tag,omitempty"`
@@ -342,11 +342,11 @@ func (b *WorkbenchRServerConfigApplyConfiguration) WithPositPackageManagerUrl(va
 	return b
 }
 
-// WithRsessionWhich sets the RsessionWhich field in the declarative configuration to the given value
+// WithRsessionWhichR sets the RsessionWhichR field in the declarative configuration to the given value
 // and returns the receiver, so that objects can be built by chaining "With" function invocations.
-// If called multiple times, the RsessionWhich field is set to the value of the last call.
-func (b *WorkbenchRServerConfigApplyConfiguration) WithRsessionWhich(value string) *WorkbenchRServerConfigApplyConfiguration {
-	b.RsessionWhich = &value
+// If called multiple times, the RsessionWhichR field is set to the value of the last call.
+func (b *WorkbenchRServerConfigApplyConfiguration) WithRsessionWhichR(value string) *WorkbenchRServerConfigApplyConfiguration {
+	b.RsessionWhichR = &value
 	return b
 }
 

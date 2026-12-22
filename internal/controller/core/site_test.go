@@ -310,9 +310,8 @@ func TestSiteReconciler_WorkbenchRServerSettings(t *testing.T) {
 		rs := wb.Spec.Config.RServer
 		require.NotNil(t, rs)
 		assert.Equal(t, "workbench:1.0", rs.LauncherSessionsContainerImage)
-		assert.Equal(t, "https://"+site.Spec.PackageManager.DomainPrefix+".example.com", rs.PositPackageManagerUrl)
-		assert.Empty(t, rs.RsessionWhich)
-		assert.Contains(t, wb.Spec.Config.Repos.CRAN, "/cran/__linux__/jammy/latest")
+		assert.Equal(t, "https://packagemanager.example.com", rs.PositPackageManagerUrl)
+		assert.Empty(t, rs.RsessionWhichR)
 	})
 
 	t.Run("session_image_label_stripped", func(t *testing.T) {
@@ -334,51 +333,126 @@ func TestSiteReconciler_WorkbenchRServerSettings(t *testing.T) {
 		require.NoError(t, err)
 
 		wb := getWorkbench(t, cli, siteNamespace, site.Name)
-		assert.Equal(t, "/opt/R/4.4.1/bin/R", wb.Spec.Config.RServer.RsessionWhich)
+		assert.Equal(t, "/opt/R/4.4.1/bin/R", wb.Spec.Config.RServer.RsessionWhichR)
+		assert.Contains(t, wb.Spec.Config.WorkbenchIniConfig.GenerateConfigMap()["rserver.conf"], "\nrsession-which-r=/opt/R/4.4.1/bin/R\n")
 	})
+}
 
-	t.Run("package_manager_url_override_uses_server_root", func(t *testing.T) {
-		site := defaultSite("rserver-pm-override")
-		site.Spec.PackageManagerUrl = "https://pm.other.org/cran/__linux__/noble/latest"
+// TestSiteReconciler_WorkbenchPackageRepos checks that the operator never writes both posit-package-manager-url and a
+// CRAN entry, and that repository settings from the Site win.
+func TestSiteReconciler_WorkbenchPackageRepos(t *testing.T) {
+	const ppm = "posit-package-manager-url=https://packagemanager.example.com\n"
+	const cran = "CRAN=https://packagemanager.example.com/cran/__linux__/jammy/latest\n"
+	tests := []struct {
+		name        string
+		mutate      func(*v1beta1.Site)
+		wantPpm     string // the only posit-package-manager-url line, or "" for none
+		wantRepos   string // full repos.conf content, or "" for no file
+		wantSession string // must be in rsession.conf
+	}{
+		{name: "default", mutate: func(*v1beta1.Site) {}, wantPpm: ppm},
+		{name: "package-manager-disabled", mutate: func(s *v1beta1.Site) { s.Spec.PackageManager.Enabled = ptr.To(false) }},
+		{
+			name:      "package-manager-url",
+			mutate:    func(s *v1beta1.Site) { s.Spec.PackageManagerUrl = "https://pm.other.org/cran/__linux__/noble/latest" },
+			wantRepos: "CRAN=https://pm.other.org/cran/__linux__/noble/latest\n",
+		},
+		{
+			name: "rserver-additional-config",
+			mutate: func(s *v1beta1.Site) {
+				s.Spec.Workbench.AdditionalConfigs = map[string]string{"rserver.conf": "posit-package-manager-url=https://pm.other.org\n"}
+			},
+			wantPpm: "posit-package-manager-url=https://pm.other.org\n",
+		},
+		{
+			name: "repos-conf-with-cran",
+			mutate: func(s *v1beta1.Site) {
+				s.Spec.Workbench.AdditionalSessionConfigs = map[string]string{"repos.conf": "CRAN=https://cran.example.org\n"}
+			},
+			wantRepos: "CRAN=https://cran.example.org\n",
+		},
+		{
+			name: "repos-conf-without-cran",
+			mutate: func(s *v1beta1.Site) {
+				s.Spec.Workbench.AdditionalSessionConfigs = map[string]string{"repos.conf": "Internal=https://r.example.org\n"}
+			},
+			wantRepos: cran + "Internal=https://r.example.org\n",
+		},
+		{
+			name: "r-cran-repos",
+			mutate: func(s *v1beta1.Site) {
+				s.Spec.Workbench.AdditionalSessionConfigs = map[string]string{"rsession.conf": "r-cran-repos=https://cran.example.org\n"}
+			},
+			wantSession: "r-cran-repos=https://cran.example.org\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			site := defaultSite("repos-" + tt.name)
+			site.Spec.Domain = "example.com"
+			tt.mutate(site)
 
-		cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
-		require.NoError(t, err)
+			cli, _, err := runFakeSiteReconciler(t, "posit-team", site.Name, site)
+			require.NoError(t, err)
 
-		wb := getWorkbench(t, cli, siteNamespace, site.Name)
-		assert.Equal(t, "https://pm.other.org", wb.Spec.Config.RServer.PositPackageManagerUrl)
-		assert.Equal(t, "https://pm.other.org/cran/__linux__/noble/latest", wb.Spec.Config.Repos.CRAN)
-	})
+			cfg := getWorkbench(t, cli, "posit-team", site.Name).Spec.Config
+			rserver := cfg.WorkbenchIniConfig.GenerateConfigMap()["rserver.conf"]
+			if tt.wantPpm == "" {
+				assert.NotContains(t, rserver, "posit-package-manager-url")
+			} else {
+				assert.Contains(t, rserver, tt.wantPpm)
+				assert.Equal(t, 1, strings.Count(rserver, "posit-package-manager-url"))
+			}
+			session := cfg.WorkbenchSessionIniConfig.GenerateConfigMap()
+			assert.Equal(t, tt.wantRepos, session["repos.conf"])
+			assert.Contains(t, session["rsession.conf"], tt.wantSession)
+		})
+	}
+}
 
-	t.Run("package_manager_url_omitted_when_disabled", func(t *testing.T) {
-		site := defaultSite("rserver-pm-disabled")
-		site.Spec.PackageManager.Enabled = ptr.To(false)
+// TestSiteReconciler_OmittedProductBlocksUseDefaultPrefixes covers a Site without connect, workbench or packageManager
+// blocks: the API server applies no domainPrefix default there.
+func TestSiteReconciler_OmittedProductBlocksUseDefaultPrefixes(t *testing.T) {
+	site := defaultSite("omitted-products")
+	site.Spec.Domain = "example.com"
+	site.Spec.Connect = v1beta1.InternalConnectSpec{}
+	site.Spec.Workbench = v1beta1.InternalWorkbenchSpec{}
+	site.Spec.PackageManager = v1beta1.InternalPackageManagerSpec{}
 
-		cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
-		require.NoError(t, err)
+	cli, _, err := runFakeSiteReconciler(t, "posit-team", site.Name, site)
+	require.NoError(t, err)
 
-		wb := getWorkbench(t, cli, siteNamespace, site.Name)
-		assert.Empty(t, wb.Spec.Config.RServer.PositPackageManagerUrl)
-	})
+	wb := getWorkbench(t, cli, "posit-team", site.Name)
+	assert.Equal(t, "https://packagemanager.example.com", wb.Spec.Config.RServer.PositPackageManagerUrl)
+	assert.Equal(t, "https://connect.example.com", wb.Spec.Config.RSession.DefaultRSConnectServer)
+	assert.Contains(t, wb.Spec.SessionConfig.Pod.Env, corev1.EnvVar{Name: "CONNECT_SERVER", Value: "https://connect.example.com"})
+	assert.Equal(t, "workbench.example.com", wb.Spec.Url)
+	assert.Equal(t, "connect.example.com", getConnect(t, cli, "posit-team", site.Name).Spec.Url)
 }
 
 func TestSiteReconciler_SessionTimeoutKillHours(t *testing.T) {
 	siteNamespace := "posit-team"
 	tests := []struct {
-		name                   string
-		site, vsCode, positron int
-		wantVsCode, wantPos    int
+		name                string
+		site                *int
+		vsCode              v1beta1.VSCodeConfig
+		positron            *int
+		wantVsCode, wantPos int
 	}{
-		{"nothing_set", 0, 0, 0, 1, 0},
-		{"site_fills_unset_ides", 8, 0, 0, 8, 8},
-		{"per_ide_wins", 8, 2, 3, 2, 3},
-		{"mixed", 8, 2, 0, 2, 8},
-		{"per_ide_without_site", 0, 0, 5, 1, 5},
+		{"nothing_set", nil, v1beta1.VSCodeConfig{}, nil, 0, 0},
+		{"vscode_block_without_timeout", nil, v1beta1.VSCodeConfig{Enabled: 1}, nil, 1, 0},
+		{"vscode_explicit_zero", nil, v1beta1.VSCodeConfig{SessionTimeoutKillHours: ptr.To(0)}, nil, 0, 0},
+		{"site_fills_unset_ides", ptr.To(8), v1beta1.VSCodeConfig{Enabled: 1}, nil, 8, 8},
+		{"per_ide_wins", ptr.To(8), v1beta1.VSCodeConfig{SessionTimeoutKillHours: ptr.To(2)}, ptr.To(3), 2, 3},
+		{"per_ide_zero_wins", ptr.To(8), v1beta1.VSCodeConfig{SessionTimeoutKillHours: ptr.To(0)}, ptr.To(0), 0, 0},
+		{"site_zero_turns_off", ptr.To(0), v1beta1.VSCodeConfig{Enabled: 1}, nil, 0, 0},
+		{"per_ide_without_site", nil, v1beta1.VSCodeConfig{}, ptr.To(5), 0, 5},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			site := defaultSite("timeout-" + strings.ReplaceAll(tt.name, "_", "-"))
 			site.Spec.Workbench.SessionTimeoutKillHours = tt.site
-			site.Spec.Workbench.VSCodeSettings.SessionTimeoutKillHours = tt.vsCode
+			site.Spec.Workbench.VSCodeSettings = tt.vsCode
 			site.Spec.Workbench.PositronSettings.SessionTimeoutKillHours = tt.positron
 
 			cli, _, err := runFakeSiteReconciler(t, siteNamespace, site.Name, site)
@@ -395,14 +469,15 @@ func TestSiteReconciler_RStudioSessionTimeoutKillHours(t *testing.T) {
 	siteNamespace := "posit-team"
 	tests := []struct {
 		name   string
-		site   int
+		site   *int
 		extra  string
 		wantRS string
 	}{
-		{"unset", 0, "", ""},
-		{"site_fills_rstudio", 8, "", "8"},
-		{"per_ide_in_additional_config_wins", 8, "[Settings]\nsession-timeout-kill-hours=2\n", ""},
-		{"unrelated_additional_config", 8, "session-timeout-minutes=30\n", "8"},
+		{"unset", nil, "", ""},
+		{"site_zero_turns_off", ptr.To(0), "", "0"},
+		{"site_fills_rstudio", ptr.To(8), "", "8"},
+		{"per_ide_in_additional_config_wins", ptr.To(8), "[Settings]\nsession-timeout-kill-hours=2\n", ""},
+		{"unrelated_additional_config", ptr.To(8), "session-timeout-minutes=30\n", "8"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -429,10 +504,10 @@ func TestSiteReconciler_RStudioSessionTimeoutKillHours(t *testing.T) {
 }
 
 func TestAdditionalConfigSetsKey(t *testing.T) {
-	cfg := map[string]string{"rserver.conf": "# posit-package-manager-url=x\n; launcher-sessions-container-image=y\n\n  posit-package-manager-url = https://pm\nrsession-which-other=1\n"}
+	cfg := map[string]string{"rserver.conf": "# posit-package-manager-url=x\n; launcher-sessions-container-image=y\n\n  posit-package-manager-url = https://pm\nrsession-which-r-other=1\n"}
 	assert.True(t, additionalConfigSetsKey(cfg, "rserver.conf", "posit-package-manager-url"))
 	assert.False(t, additionalConfigSetsKey(cfg, "rserver.conf", "launcher-sessions-container-image"))
-	assert.False(t, additionalConfigSetsKey(cfg, "rserver.conf", "rsession-which"))
+	assert.False(t, additionalConfigSetsKey(cfg, "rserver.conf", "rsession-which-r"))
 	assert.False(t, additionalConfigSetsKey(cfg, "rsession.conf", "posit-package-manager-url"))
 
 	sections := map[string]string{"rsession.conf": "[session-timeout-kill-hours]\n[Settings]\nsession-timeout-minutes=30\n"}
@@ -446,10 +521,10 @@ func TestAdditionalConfigSetsKey(t *testing.T) {
 func TestSiteReconciler_AdditionalConfigsNotDuplicated(t *testing.T) {
 	siteNamespace := "posit-team"
 	site := defaultSite("additional-configs-dedupe")
-	site.Spec.Workbench.SessionTimeoutKillHours = 8
+	site.Spec.Workbench.SessionTimeoutKillHours = ptr.To(8)
 	site.Spec.Workbench.RSessionWhich = "/opt/R/4.4.1/bin/R"
 	site.Spec.Workbench.AdditionalConfigs = map[string]string{
-		"rserver.conf": "posit-package-manager-url=https://packagemanager.agave.example\nlauncher-sessions-container-image=registry.io/agave-session:1\nrsession-which=/opt/R/4.3.0/bin/R\n",
+		"rserver.conf": "posit-package-manager-url=https://packagemanager.agave.example\nlauncher-sessions-container-image=registry.io/agave-session:1\nrsession-which-r=/opt/R/4.3.0/bin/R\n",
 	}
 	site.Spec.Workbench.AdditionalSessionConfigs = map[string]string{
 		"rsession.conf": "session-timeout-kill-hours=2\n",
@@ -461,7 +536,7 @@ func TestSiteReconciler_AdditionalConfigsNotDuplicated(t *testing.T) {
 	wb := getWorkbench(t, cli, siteNamespace, site.Name)
 	serverCm := wb.Spec.Config.WorkbenchIniConfig.GenerateConfigMap()
 	rserver := serverCm["rserver.conf"]
-	for _, key := range []string{"posit-package-manager-url", "launcher-sessions-container-image", "rsession-which"} {
+	for _, key := range []string{"posit-package-manager-url", "launcher-sessions-container-image", "rsession-which-r"} {
 		assert.Equal(t, 1, strings.Count(rserver, key+"="), "%s in rserver.conf:\n%s", key, rserver)
 	}
 

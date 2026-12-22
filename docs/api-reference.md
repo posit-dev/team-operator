@@ -802,8 +802,8 @@ These types are used within the Site CRD for product configuration.
 | `.image` | `string` | Container image |
 | `.imagePullPolicy` | `PullPolicy` | Image pull policy |
 | `.defaultSessionImage` | `string` | Default session image. Optional `::Label` suffix sets its display name in the image picker |
-| `.sessionTimeoutKillHours` | `int` | Session timeout (hours) for RStudio Pro, VS Code and Positron Pro. Used only where the IDE's own `sessionTimeoutKillHours` is unset. 0 or unset means "not set": the per-IDE value or the Workbench default applies |
-| `.rsessionWhich` | `string` | Default R executable (`rsession-which` in `rserver.conf`) |
+| `.sessionTimeoutKillHours` | `*int` | Session timeout (hours) for RStudio Pro, VS Code and Positron Pro. Used only where the IDE's own `sessionTimeoutKillHours` is unset. 0 turns the timeout off |
+| `.rsessionWhich` | `string` | Default R executable (`rsession-which-r` in `rserver.conf`) |
 | `.extraSessionImages` | `[]string` | Additional session images. Each entry takes an optional `::Label` suffix for its display name |
 | `.sessionInitContainerImageName` | `string` | Init container image name |
 | `.sessionInitContainerImageTag` | `string` | Init container image tag |
