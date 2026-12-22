@@ -492,7 +492,7 @@ spec:
                             type: integer
                           posit-package-manager-url:
                             type: string
-                          rsession-which:
+                          rsession-which-r:
                             type: string
                           secure-cookie-key-file:
                             type: string

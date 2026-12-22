@@ -1,9 +1,9 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"net/url"
 	"path"
 	"sort"
 	"strconv"
@@ -77,16 +77,9 @@ func (r *SiteReconciler) reconcileWorkbench(
 	}
 
 	connectEnabled := checkBool(site.Spec.Connect.Enabled, true)
-	connectServerUrl := "https://" + prefixDomain(
-		site.Spec.Connect.DomainPrefix,
-		getEffectiveBaseDomain(site.Spec.Connect.BaseDomain, site.Spec.Domain),
-		v1beta1.SiteSubDomain,
-	)
+	connectServerUrl := "https://" + connectDomain(site)
 
-	positPackageManagerUrl := ""
-	if checkBool(site.Spec.PackageManager.Enabled, true) {
-		positPackageManagerUrl = packageManagerServerUrl(packageManagerRepoUrl)
-	}
+	positPackageManagerUrl, reposConfig := workbenchPackageRepos(site, packageManagerRepoUrl)
 	rserverExtra := site.Spec.Workbench.AdditionalConfigs
 	sessionImage := product.StripImageLabel(defaultSessionImage)
 
@@ -213,8 +206,8 @@ func (r *SiteReconciler) reconcileWorkbench(
 						LauncherSessionsInitContainerImageName: site.Spec.Workbench.SessionInitContainerImageName,
 						LauncherSessionsInitContainerImageTag:  site.Spec.Workbench.SessionInitContainerImageTag,
 						LauncherSessionsContainerImage:         defaultUnlessSet(rserverExtra, "rserver.conf", "launcher-sessions-container-image", sessionImage),
-						PositPackageManagerUrl:                 defaultUnlessSet(rserverExtra, "rserver.conf", "posit-package-manager-url", positPackageManagerUrl),
-						RsessionWhich:                          defaultUnlessSet(rserverExtra, "rserver.conf", "rsession-which", site.Spec.Workbench.RSessionWhich),
+						PositPackageManagerUrl:                 positPackageManagerUrl,
+						RsessionWhichR:                         defaultUnlessSet(rserverExtra, "rserver.conf", "rsession-which-r", site.Spec.Workbench.RSessionWhich),
 						LauncherPositronInitContainerEnabled:   positronInitContainerEnabled(site.Spec.Workbench.PositronSettings.Version),
 						LauncherPositronInitContainerImageName: positronInitContainerImage(site.Spec.Workbench.PositronSettings.Version),
 						LauncherPositronInitContainerImageTag:  positronInitContainerImageTag(site.Spec.Workbench.PositronSettings.Version),
@@ -234,21 +227,12 @@ func (r *SiteReconciler) reconcileWorkbench(
 							if site.Spec.Connect.Enabled != nil && *site.Spec.Connect.Enabled == false {
 								return ""
 							}
-							return "https://" + prefixDomain(
-								site.Spec.Connect.DomainPrefix,
-								getEffectiveBaseDomain(site.Spec.Connect.BaseDomain, site.Spec.Domain),
-								v1beta1.SiteSubDomain,
-							)
+							return connectServerUrl
 						}(),
 						CopilotEnabled:          1,
 						SessionTimeoutKillHours: rstudioSessionTimeoutKillHours(site.Spec.Workbench),
 					},
-					// TODO: configure the expected package manager repositories...?
-					Repos: &v1beta1.WorkbenchRepoConfig{
-						// don't want two definitions here... they make things slow!
-						// TODO: also worth noting that OS is hard-coded here
-						CRAN: packageManagerRepoUrl,
-					},
+					Repos: reposConfig,
 					Positron: &v1beta1.WorkbenchPositronConfig{
 						Enabled: site.Spec.Workbench.PositronSettings.Enabled,
 						Exe: derivePositronExe(
@@ -586,32 +570,28 @@ func withDefaultEnvVar(env []v12.EnvVar, name, value string) []v12.EnvVar {
 	return append(out, v12.EnvVar{Name: name, Value: value})
 }
 
-// vsCodeSessionTimeoutKillHours returns the per-IDE value if set, then the Workbench-wide value, then 1.
+// vsCodeSessionTimeoutKillHours returns the per-IDE value if set (0 means off), then the Workbench-wide value. With
+// neither, it is 1 when the Site has a vsCodeConfig, and 0 (off) when it does not.
 func vsCodeSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) int {
-	if w.VSCodeSettings.SessionTimeoutKillHours > 0 {
-		return w.VSCodeSettings.SessionTimeoutKillHours
+	fallback := 0
+	if w.VSCodeSettings != (v1beta1.VSCodeConfig{}) {
+		fallback = 1
 	}
-	if w.SessionTimeoutKillHours > 0 {
-		return w.SessionTimeoutKillHours
-	}
-	return 1
+	return ptr.Deref(cmp.Or(w.VSCodeSettings.SessionTimeoutKillHours, w.SessionTimeoutKillHours), fallback)
 }
 
-// positronSessionTimeoutKillHours returns the per-IDE value if set, otherwise the Workbench-wide value.
+// positronSessionTimeoutKillHours returns the per-IDE value if set (0 means off), then the Workbench-wide value.
 func positronSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) int {
-	if w.PositronSettings.SessionTimeoutKillHours > 0 {
-		return w.PositronSettings.SessionTimeoutKillHours
-	}
-	return w.SessionTimeoutKillHours
+	return ptr.Deref(cmp.Or(w.PositronSettings.SessionTimeoutKillHours, w.SessionTimeoutKillHours), 0)
 }
 
 // rstudioSessionTimeoutKillHours returns "", so the key is left out of rsession.conf, when there is no
 // Workbench-wide value or when additionalSessionConfigs already sets the key (the RStudio per-IDE value).
 func rstudioSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) string {
-	if w.SessionTimeoutKillHours <= 0 || additionalConfigSetsKey(w.AdditionalSessionConfigs, "rsession.conf", "session-timeout-kill-hours") {
+	if w.SessionTimeoutKillHours == nil || additionalConfigSetsKey(w.AdditionalSessionConfigs, "rsession.conf", "session-timeout-kill-hours") {
 		return ""
 	}
-	return strconv.Itoa(w.SessionTimeoutKillHours)
+	return strconv.Itoa(*w.SessionTimeoutKillHours)
 }
 
 // additionalConfigSetsKey reports whether the user-provided content for file in configs already sets key.
@@ -638,15 +618,31 @@ func defaultUnlessSet[T any](configs map[string]string, file, key string, value 
 	return value
 }
 
-// packageManagerServerUrl returns the Package Manager server URL (scheme and host, no repository path) for
-// posit-package-manager-url. A Site-level packageManagerUrl override is a repository URL, so only its scheme
-// and host are used.
-func packageManagerServerUrl(packageManagerRepoUrl string) string {
-	u, err := url.Parse(packageManagerRepoUrl)
-	if err != nil || u.Scheme == "" || u.Host == "" {
-		return ""
+// workbenchPackageRepos returns the default R repository settings for Workbench: posit-package-manager-url for
+// rserver.conf, or a CRAN entry for repos.conf. Workbench does not support using both, so at most one is returned.
+// A repository setting that the Site already has is never overridden:
+//   - packageManagerUrl is a full repository URL, so it goes to repos.conf.
+//   - repos.conf content without its own CRAN entry still gets the default CRAN entry.
+//   - posit-package-manager-url, r-cran-repos or r-cran-repos-file turn the operator's default off.
+func workbenchPackageRepos(site *v1beta1.Site, packageManagerRepoUrl string) (string, *v1beta1.WorkbenchRepoConfig) {
+	w := site.Spec.Workbench
+	if additionalConfigSetsKey(w.AdditionalSessionConfigs, "repos.conf", "CRAN") {
+		return "", nil
 	}
-	return u.Scheme + "://" + u.Host
+	cran := &v1beta1.WorkbenchRepoConfig{CRAN: packageManagerRepoUrl}
+	if site.Spec.PackageManagerUrl != "" {
+		return "", cran
+	}
+	if !checkBool(site.Spec.PackageManager.Enabled, true) ||
+		additionalConfigSetsKey(w.AdditionalConfigs, "rserver.conf", "posit-package-manager-url") ||
+		additionalConfigSetsKey(w.AdditionalSessionConfigs, "rsession.conf", "r-cran-repos") ||
+		additionalConfigSetsKey(w.AdditionalSessionConfigs, "rsession.conf", "r-cran-repos-file") {
+		return "", nil
+	}
+	if strings.TrimSpace(w.AdditionalSessionConfigs["repos.conf"]) != "" {
+		return "", cran
+	}
+	return "https://" + packageManagerDomain(site), nil
 }
 
 // defaultWorkbenchResourceProfiles are used when the Site sets no resourceProfiles. The CEL rule on

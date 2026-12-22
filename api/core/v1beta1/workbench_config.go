@@ -1145,7 +1145,7 @@ type WorkbenchRServerConfig struct {
 	LauncherSessionsInitContainerImageTag  string   `json:"launcher-sessions-init-container-image-tag,omitempty"`
 	LauncherSessionsContainerImage         string   `json:"launcher-sessions-container-image,omitempty"`
 	PositPackageManagerUrl                 string   `json:"posit-package-manager-url,omitempty"`
-	RsessionWhich                          string   `json:"rsession-which,omitempty"`
+	RsessionWhichR                         string   `json:"rsession-which-r,omitempty"`
 	LauncherPositronInitContainerEnabled   *int     `json:"launcher-positron-init-container-enabled,omitempty"`
 	LauncherPositronInitContainerImageName *string  `json:"launcher-positron-init-container-image-name,omitempty"`
 	LauncherPositronInitContainerImageTag  *string  `json:"launcher-positron-init-container-image-tag,omitempty"`

@@ -3237,7 +3237,7 @@ spec:
                     type: object
                   rsessionWhich:
                     description: |-
-                      RSessionWhich sets rsession-which in rserver.conf: the R executable Workbench uses by default
+                      RSessionWhich sets rsession-which-r in rserver.conf: the R executable Workbench uses by default
                       (e.g. "/opt/R/4.4.1/bin/R"). If empty, Workbench picks its own default.
                       See: https://docs.posit.co/ide/server-pro/admin/r/configuring_default.html
                     type: string
@@ -3326,6 +3326,7 @@ spec:
                       (RStudio Pro, VS Code and Positron Pro). It applies only where the IDE's own value is unset;
                       the per-IDE value always wins. For RStudio, the per-IDE value is session-timeout-kill-hours
                       in additionalSessionConfigs["rsession.conf"]. Jupyter has no matching setting.
+                      0 turns the timeout off. If unset, the per-IDE value or default applies.
                     minimum: 0
                     type: integer
                   sessionTolerations:
@@ -3660,8 +3661,9 @@ spec:
                         type: string
                       sessionTimeoutKillHours:
                         description: |-
-                          SessionTimeoutKillHours is the VS Code session timeout. If unset, the Workbench-wide
-                          sessionTimeoutKillHours applies, and if that is unset too, the default is 1.
+                          SessionTimeoutKillHours is the VS Code session timeout. 0 turns it off. If unset, the Workbench-wide
+                          sessionTimeoutKillHours applies. If that is unset too, the default is 1 when another vsCodeConfig field
+                          is set, and off when vsCodeConfig is omitted.
                         type: integer
                     type: object
                   vsCodeExtensions:

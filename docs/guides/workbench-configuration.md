@@ -574,7 +574,7 @@ Sessions are configured via launcher templates. The operator manages these files
 
 ### Default R Version
 
-Set `rsessionWhich` to choose the R executable Workbench uses by default. The operator writes it to `rsession-which` in `rserver.conf`. If you leave it empty, Workbench picks its own default.
+Set `rsessionWhich` to choose the R executable Workbench uses by default. The operator writes it to `rsession-which-r` in `rserver.conf`. If you leave it empty, Workbench picks its own default.
 
 ```yaml
 spec:
@@ -586,11 +586,24 @@ See the [Workbench documentation](https://docs.posit.co/ide/server-pro/admin/r/c
 
 ### Package Manager URL
 
-When Package Manager is enabled, the operator sets `posit-package-manager-url` in `rserver.conf` to the Package Manager server address, for example `https://packagemanager.example.com`. It also keeps the `CRAN` entry in `repos.conf`. If you set `spec.packageManagerUrl`, the operator uses only the scheme and host of that URL for `posit-package-manager-url`, and the full URL for `CRAN`.
+When Package Manager is enabled, the operator sets `posit-package-manager-url` in `rserver.conf` to the Package Manager server address, for example `https://packagemanager.example.com`. Workbench then uses the first R repository that Package Manager lists, with binaries for the Linux distribution of the session.
+
+Workbench does not support `posit-package-manager-url` together with repositories in `repos.conf`, so the operator writes only one of them. Your own settings win:
+
+| You set | The operator writes |
+|---------|---------------------|
+| Nothing | `posit-package-manager-url` |
+| `spec.packageManagerUrl` | That URL as `CRAN` in `repos.conf` |
+| `repos.conf` in `additionalSessionConfigs`, with a `CRAN` entry | Nothing |
+| `repos.conf` in `additionalSessionConfigs`, without a `CRAN` entry | The Site's Package Manager as `CRAN` in `repos.conf`, before your entries |
+| `posit-package-manager-url` in `additionalConfigs` for `rserver.conf` | Nothing |
+| `r-cran-repos` or `r-cran-repos-file` in `additionalSessionConfigs` for `rsession.conf` | Nothing |
+
+Positron Pro reads its default repositories from `repos.conf` and does not use `posit-package-manager-url`. To set a default repository for Positron Pro, set `spec.packageManagerUrl` to a full repository URL, for example `https://packagemanager.example.com/cran/__linux__/jammy/latest`. RStudio Pro then uses that URL too.
 
 ### Session Timeout for All IDEs
 
-Set `sessionTimeoutKillHours` on the Workbench spec to use one session timeout for every IDE that supports it (RStudio Pro, VS Code and Positron Pro). It applies only where the IDE's own value is unset. A per-IDE value always wins.
+Set `sessionTimeoutKillHours` on the Workbench spec to use one session timeout for every IDE that supports it (RStudio Pro, VS Code and Positron Pro). It applies only where the IDE's own value is unset. A per-IDE value always wins. A value of 0 turns the timeout off, both here and per IDE.
 
 ```yaml
 spec:
@@ -602,7 +615,7 @@ spec:
 
 For RStudio, the per-IDE value is `session-timeout-kill-hours` in `additionalSessionConfigs` for `rsession.conf`. If you set it there, the operator does not write its own.
 
-If no value is set, VS Code uses 1 hour, and RStudio and Positron use the Workbench default. Jupyter has no matching setting (it uses `session-cull-minutes` and `session-shutdown-minutes`, which you can set under `jupyterConfig`), so it is not affected.
+If no value is set, RStudio and Positron use the Workbench default. VS Code has no timeout when you omit `vsCodeConfig`, and uses 1 hour when `vsCodeConfig` sets other fields but no timeout. Jupyter has no matching setting (it uses `session-cull-minutes` and `session-shutdown-minutes`, which you can set under `jupyterConfig`), so it is not affected.
 
 ### RStudio IDE
 

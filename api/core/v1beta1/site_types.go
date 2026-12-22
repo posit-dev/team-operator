@@ -555,7 +555,7 @@ type InternalWorkbenchSpec struct {
 
 	ImagePullPolicy corev1.PullPolicy `json:"imagePullPolicy,omitempty"`
 
-	// RSessionWhich sets rsession-which in rserver.conf: the R executable Workbench uses by default
+	// RSessionWhich sets rsession-which-r in rserver.conf: the R executable Workbench uses by default
 	// (e.g. "/opt/R/4.4.1/bin/R"). If empty, Workbench picks its own default.
 	// See: https://docs.posit.co/ide/server-pro/admin/r/configuring_default.html
 	// +optional
@@ -565,9 +565,10 @@ type InternalWorkbenchSpec struct {
 	// (RStudio Pro, VS Code and Positron Pro). It applies only where the IDE's own value is unset;
 	// the per-IDE value always wins. For RStudio, the per-IDE value is session-timeout-kill-hours
 	// in additionalSessionConfigs["rsession.conf"]. Jupyter has no matching setting.
+	// 0 turns the timeout off. If unset, the per-IDE value or default applies.
 	// +optional
 	// +kubebuilder:validation:Minimum=0
-	SessionTimeoutKillHours int `json:"sessionTimeoutKillHours,omitempty"`
+	SessionTimeoutKillHours *int `json:"sessionTimeoutKillHours,omitempty"`
 
 	// DefaultSessionImage is the default Workbench session image. It may carry an optional "::Label" suffix
 	// (e.g. "registry.io/image:tag::Friendly Name") that Workbench shows in the New Session image picker.
@@ -853,7 +854,7 @@ type PositronConfig struct {
 	UserDataDir                  string                           `json:"userDataDir,omitempty"`
 	AllowFileDownloads           int                              `json:"allowFileDownloads,omitempty"`
 	AllowFileUploads             int                              `json:"allowFileUploads,omitempty"`
-	SessionTimeoutKillHours      int                              `json:"sessionTimeoutKillHours,omitempty"`
+	SessionTimeoutKillHours      *int                             `json:"sessionTimeoutKillHours,omitempty"`
 	Extensions                   []string                         `json:"extensions,omitempty"`
 	UserSettings                 map[string]*apiextensionsv1.JSON `json:"userSettings,omitempty"`
 
@@ -872,9 +873,11 @@ type VSCodeConfig struct {
 	Exe     string `json:"exe,omitempty"`
 	Args    string `json:"args,omitempty"`
 
-	// SessionTimeoutKillHours is the VS Code session timeout. If unset, the Workbench-wide
-	// sessionTimeoutKillHours applies, and if that is unset too, the default is 1.
-	SessionTimeoutKillHours int `json:"sessionTimeoutKillHours,omitempty"`
+	// SessionTimeoutKillHours is the VS Code session timeout. 0 turns it off. If unset, the Workbench-wide
+	// sessionTimeoutKillHours applies. If that is unset too, the default is 1 when another vsCodeConfig field
+	// is set, and off when vsCodeConfig is omitted.
+	// +optional
+	SessionTimeoutKillHours *int `json:"sessionTimeoutKillHours,omitempty"`
 }
 
 type ApiSettingsConfig struct {
