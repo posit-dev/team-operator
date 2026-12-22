@@ -461,6 +461,7 @@ type InternalConnectExperimentalFeatures struct {
 	ChronicleSidecarProductApiKeyEnabled bool `json:"chronicleSidecarProductApiKeyEnabled,omitempty"`
 }
 
+// +kubebuilder:validation:XValidation:rule="!has(self.loadBalancingEnabled) || self.loadBalancingEnabled || !has(self.replicas) || self.replicas <= 1",message="replicas must be 1 or unset when loadBalancingEnabled is false"
 type InternalWorkbenchSpec struct {
 	// Probes configures the startup, readiness and liveness probes of the Workbench server container. Each is
 	// merged over the operator's default: fields that are set win, the rest keep the default.
@@ -489,6 +490,7 @@ type InternalWorkbenchSpec struct {
 	// LoadBalancingEnabled controls Workbench load balancing with shared storage. Defaults to true.
 	// Setting to false turns off load balancing in Workbench and stops the operator from provisioning
 	// the shared-storage volume. A shared-storage volume that already exists is not deleted.
+	// More than one replica needs load balancing, so false is rejected when replicas is above 1.
 	// +kubebuilder:default=true
 	// +optional
 	LoadBalancingEnabled *bool `json:"loadBalancingEnabled,omitempty"`

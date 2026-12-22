@@ -18,6 +18,9 @@ import (
 const (
 	TypeReady       = "Ready"
 	TypeProgressing = "Progressing"
+
+	// TypeAuditStorageNotPersistent is True on a Site whose audited jobs storage path is not on a mounted volume
+	TypeAuditStorageNotPersistent = "AuditStorageNotPersistent"
 )
 
 // Reason constants
@@ -33,6 +36,8 @@ const (
 	ReasonComponentsNotReady  = "ComponentsNotReady"
 	ReasonDatabaseReady       = "DatabaseReady"
 	ReasonSuspended           = "Suspended"
+
+	ReasonSharedStorageNotMounted = "SharedStorageNotMounted"
 )
 
 // SetReady sets the Ready condition on the given conditions slice.

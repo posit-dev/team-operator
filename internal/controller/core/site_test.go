@@ -1385,6 +1385,8 @@ func TestSiteWorkbenchLoadBalancing(t *testing.T) {
 			assert.Equal(t, 0, rserver.LoadBalancingEnabled)
 			assert.Empty(t, rserver.ServerSharedStoragePath)
 			assert.False(t, hasPV(t, cli, sharedPVName(siteName)))
+			_, found := getWorkbench(t, cli, "posit-team", siteName).CreateVolumeFactory(&v1beta1.WorkbenchConfig{}).Vols["server-shared-storage-volume"]
+			assert.False(t, found)
 			// other workbench volumes are still provisioned
 			assert.True(t, hasPV(t, cli, siteName+"-workbench"))
 		})
@@ -1417,6 +1419,102 @@ func TestSiteWorkbenchLoadBalancingOffDropsSharedStorageReferences(t *testing.T)
 	cli, _, err = runFakeSiteReconciler(t, "posit-team", siteName, site)
 	require.NoError(t, err)
 	assert.Equal(t, "/var/lib/audit", getWorkbench(t, cli, "posit-team", siteName).Spec.Config.RServer.AuditedJobsStoragePath)
+}
+
+func TestSiteWorkbenchLoadBalancingOffAuditStorage(t *testing.T) {
+	const auditPath = "/mnt/shared-storage/audited-jobs"
+	vol := func(mountPath string, readOnly bool) product.VolumeSpec {
+		return product.VolumeSpec{PvcName: "audit" + strings.ReplaceAll(mountPath, "/", "-"), MountPath: mountPath, ReadOnly: readOnly}
+	}
+	tests := []struct {
+		name        string
+		lb          bool
+		disabled    bool
+		storagePath string
+		volumes     []product.VolumeSpec
+		sharedDir   string
+		wantPath    string
+		wantWarning bool
+	}{
+		{name: "lb-on", lb: true, storagePath: auditPath, wantPath: auditPath},
+		{name: "uncovered", storagePath: auditPath, wantWarning: true},
+		{name: "audited-jobs-off", disabled: true, storagePath: auditPath},
+		{name: "covered", storagePath: auditPath, volumes: []product.VolumeSpec{vol(auditPath, false)}, wantPath: auditPath},
+		{name: "covered-by-parent", storagePath: auditPath, volumes: []product.VolumeSpec{vol("/mnt//shared-storage/", false)}, wantPath: auditPath},
+		{name: "covered-by-shared-directory", storagePath: auditPath, sharedDir: "shared-storage", wantPath: auditPath},
+		{name: "read-only", storagePath: auditPath, volumes: []product.VolumeSpec{vol(auditPath, true)}, wantWarning: true},
+		{name: "read-only-nested", storagePath: auditPath, volumes: []product.VolumeSpec{vol("/mnt/shared-storage", false), vol(auditPath, true)}, wantWarning: true},
+		{name: "sibling-volume", storagePath: auditPath, volumes: []product.VolumeSpec{vol(auditPath+"-old", false)}, wantWarning: true},
+		{name: "repeated-separator", storagePath: "/mnt//shared-storage/audited-jobs", wantWarning: true},
+		{name: "dot-component", storagePath: "/mnt/./shared-storage/audited-jobs", wantWarning: true},
+		{name: "sibling-path", storagePath: "/mnt/shared-storage-backup/audit", wantPath: "/mnt/shared-storage-backup/audit"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			site := defaultSite("audit-" + tt.name)
+			site.Spec.SharedDirectory = tt.sharedDir
+			site.Spec.Workbench.LoadBalancingEnabled = ptr.To(tt.lb)
+			site.Spec.Workbench.AdditionalVolumes = tt.volumes
+			enabled := 1
+			if tt.disabled {
+				enabled = 0
+			}
+			site.Spec.Workbench.AuditedJobs = &v1beta1.AuditedJobsConfig{Enabled: ptr.To(enabled), StoragePath: tt.storagePath}
+
+			cli, _, err := runFakeSiteReconciler(t, "posit-team", site.Name, site)
+			require.NoError(t, err)
+
+			assert.Equal(t, tt.wantPath, getWorkbench(t, cli, "posit-team", site.Name).Spec.Config.RServer.AuditedJobsStoragePath)
+			cond := meta.FindStatusCondition(site.Status.Conditions, status.TypeAuditStorageNotPersistent)
+			if !tt.wantWarning {
+				assert.Nil(t, cond)
+				return
+			}
+			require.NotNil(t, cond)
+			assert.Equal(t, metav1.ConditionTrue, cond.Status)
+
+			// the warning goes away once a writable volume covers the path
+			site.Spec.Workbench.AdditionalVolumes = []product.VolumeSpec{vol(auditPath, false)}
+			_, _, err = runFakeSiteReconciler(t, "posit-team", site.Name, site)
+			require.NoError(t, err)
+			assert.Nil(t, meta.FindStatusCondition(site.Status.Conditions, status.TypeAuditStorageNotPersistent))
+		})
+	}
+}
+
+// TestSiteCRD_LoadBalancingReplicas checks the CEL rule against a real API server.
+func TestSiteCRD_LoadBalancingReplicas(t *testing.T) {
+	localTestEnv := localtest.LocalTestEnv{}
+	cli, _, _, err := localTestEnv.Start(loadSchemes)
+	t.Cleanup(func() { require.NoError(t, localTestEnv.Stop()) })
+	require.NoError(t, err)
+
+	tests := []struct {
+		name     string
+		lb       *bool
+		replicas int // 0 is omitted
+		wantErr  bool
+	}{
+		{"off-two", ptr.To(false), 2, true},
+		{"off-one", ptr.To(false), 1, false},
+		{"off-omitted", ptr.To(false), 0, false},
+		{"on-two", ptr.To(true), 2, false},
+		{"default-two", nil, 2, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			site := defaultSite("lb-replicas-" + tt.name)
+			site.UID = ""
+			site.Spec.Workbench.LoadBalancingEnabled = tt.lb
+			site.Spec.Workbench.Replicas = tt.replicas
+			err := cli.Create(context.TODO(), site)
+			if tt.wantErr {
+				require.ErrorContains(t, err, "replicas must be 1 or unset when loadBalancingEnabled is false")
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
 }
 
 func TestSiteWorkbenchAdminGroupsDefault(t *testing.T) {

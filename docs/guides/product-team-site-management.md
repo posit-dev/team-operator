@@ -356,6 +356,9 @@ spec:
     # Turn Workbench load balancing on or off (default: true).
     # When false, the operator does not create the shared-storage volume
     # (<site>-workbench-shared-storage). A volume that already exists is not deleted.
+    # false needs replicas to be 1. If auditedJobs.storagePath is under /mnt/shared-storage,
+    # mount your own writable volume there with additionalVolumes. Without it, audit records
+    # go to local pod storage and the Site shows an AuditStorageNotPersistent condition.
     loadBalancingEnabled: true
 
     image: "ghcr.io/posit-dev/workbench:jammy-2024.12.0"

@@ -395,6 +395,7 @@ func (r *SiteReconciler) reconcileResources(ctx context.Context, req ctrl.Reques
 	// Merge workbench-specific additional volumes with shared directory volumes
 	workbenchAdditionalVolumes := append([]product.VolumeSpec{}, additionalVolumes...)
 	workbenchAdditionalVolumes = append(workbenchAdditionalVolumes, site.Spec.Workbench.AdditionalVolumes...)
+	setAuditStorageCondition(l, site, workbenchAdditionalVolumes)
 
 	// CONNECT ADDITIONAL VOLUMES
 	// Merge connect-specific additional volumes with shared directory volumes
