@@ -32,7 +32,7 @@ func defaultFlightdeck(name, namespace string) *v1beta1.Flightdeck {
 		},
 		Spec: v1beta1.FlightdeckSpec{
 			SiteName:        "test-site",
-			Image:           "ghcr.io/rstudio/flightdeck:test",
+			Image:           "docker.io/posit/ptd-flightdeck:test",
 			ImagePullPolicy: corev1.PullIfNotPresent,
 			Port:            8080,
 			Replicas:        1,
@@ -110,7 +110,7 @@ func TestFlightdeckReconciler_CreatesAllResources(t *testing.T) {
 	err = cli.Get(context.TODO(), client.ObjectKey{Name: componentName, Namespace: fdNamespace}, dep)
 	assert.NoError(t, err)
 	assert.Equal(t, int32(1), *dep.Spec.Replicas)
-	assert.Equal(t, "ghcr.io/rstudio/flightdeck:test", dep.Spec.Template.Spec.Containers[0].Image)
+	assert.Equal(t, "docker.io/posit/ptd-flightdeck:test", dep.Spec.Template.Spec.Containers[0].Image)
 
 	// Verify Service is created
 	svc := &corev1.Service{}
@@ -355,7 +355,7 @@ func TestSiteFlightdeckCreatedWithImage(t *testing.T) {
 	siteName := "with-flightdeck-image"
 	siteNamespace := "posit-team"
 	site := defaultSite(siteName)
-	site.Spec.Flightdeck.Image = "ghcr.io/rstudio/flightdeck:v1.0.0"
+	site.Spec.Flightdeck.Image = "docker.io/posit/ptd-flightdeck:v1.0.0"
 	site.Spec.Flightdeck.Replicas = 2
 	site.Spec.Flightdeck.FeatureEnabler.ShowConfig = true
 	site.Spec.Flightdeck.FeatureEnabler.ShowAcademy = true
@@ -368,7 +368,7 @@ func TestSiteFlightdeckCreatedWithImage(t *testing.T) {
 	err = cli.Get(context.TODO(), client.ObjectKey{Name: siteName, Namespace: siteNamespace}, fd)
 	assert.NoError(t, err)
 
-	assert.Equal(t, "ghcr.io/rstudio/flightdeck:v1.0.0", fd.Spec.Image)
+	assert.Equal(t, "docker.io/posit/ptd-flightdeck:v1.0.0", fd.Spec.Image)
 	assert.Equal(t, 2, fd.Spec.Replicas)
 	assert.True(t, fd.Spec.FeatureEnabler.ShowConfig)
 	assert.True(t, fd.Spec.FeatureEnabler.ShowAcademy)
@@ -425,8 +425,8 @@ func TestResolveFlightdeckImage(t *testing.T) {
 		},
 		{
 			name:     "ghcr.io path is returned as-is",
-			input:    "ghcr.io/rstudio/flightdeck:test",
-			expected: "ghcr.io/rstudio/flightdeck:test",
+			input:    "docker.io/posit/ptd-flightdeck:test",
+			expected: "docker.io/posit/ptd-flightdeck:test",
 		},
 	}
 
