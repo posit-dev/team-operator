@@ -3068,6 +3068,7 @@ spec:
                       LoadBalancingEnabled controls Workbench load balancing with shared storage. Defaults to true.
                       Setting to false turns off load balancing in Workbench and stops the operator from provisioning
                       the shared-storage volume. A shared-storage volume that already exists is not deleted.
+                      More than one replica needs load balancing, so false is rejected when replicas is above 1.
                     type: boolean
                   nodeSelector:
                     additionalProperties:
@@ -3611,6 +3612,11 @@ spec:
                       x-kubernetes-preserve-unknown-fields: true
                     type: object
                 type: object
+                x-kubernetes-validations:
+                - message: replicas must be 1 or unset when loadBalancingEnabled is
+                    false
+                  rule: '!has(self.loadBalancingEnabled) || self.loadBalancingEnabled
+                    || !has(self.replicas) || self.replicas <= 1'
               workloadCompoundName:
                 description: WorkloadCompoundName is the name for the workload
                 type: string
