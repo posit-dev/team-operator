@@ -17,6 +17,7 @@ type InternalWorkbenchSpecApplyConfiguration struct {
 	Probes                        *ProbesSpecApplyConfiguration                            `json:"probes,omitempty"`
 	Enabled                       *bool                                                    `json:"enabled,omitempty"`
 	Teardown                      *bool                                                    `json:"teardown,omitempty"`
+	LoadBalancingEnabled          *bool                                                    `json:"loadBalancingEnabled,omitempty"`
 	Databricks                    map[string]DatabricksConfigApplyConfiguration            `json:"databricks,omitempty"`
 	Snowflake                     *SnowflakeConfigApplyConfiguration                       `json:"snowflake,omitempty"`
 	License                       *product.LicenseSpec                                     `json:"license,omitempty"`
@@ -84,6 +85,14 @@ func (b *InternalWorkbenchSpecApplyConfiguration) WithEnabled(value bool) *Inter
 // If called multiple times, the Teardown field is set to the value of the last call.
 func (b *InternalWorkbenchSpecApplyConfiguration) WithTeardown(value bool) *InternalWorkbenchSpecApplyConfiguration {
 	b.Teardown = &value
+	return b
+}
+
+// WithLoadBalancingEnabled sets the LoadBalancingEnabled field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the LoadBalancingEnabled field is set to the value of the last call.
+func (b *InternalWorkbenchSpecApplyConfiguration) WithLoadBalancingEnabled(value bool) *InternalWorkbenchSpecApplyConfiguration {
+	b.LoadBalancingEnabled = &value
 	return b
 }
 

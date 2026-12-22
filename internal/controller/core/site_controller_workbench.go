@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"path"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -11,8 +12,10 @@ import (
 	"github.com/posit-dev/team-operator/api/core/v1beta1"
 	"github.com/posit-dev/team-operator/api/product"
 	"github.com/posit-dev/team-operator/internal"
+	"github.com/posit-dev/team-operator/internal/status"
 	v12 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 	controllerruntime "sigs.k8s.io/controller-runtime"
@@ -61,6 +64,14 @@ func (r *SiteReconciler) reconcileWorkbench(
 	adminSuperuserGroup := ""
 	if len(site.Spec.Workbench.AdminSuperuserGroups) > 0 {
 		adminSuperuserGroup = strings.Join(site.Spec.Workbench.AdminSuperuserGroups, ",")
+	}
+
+	lbEnabled := checkBool(site.Spec.Workbench.LoadBalancingEnabled, true)
+	lbEnabledInt := 0
+	sharedStoragePath := ""
+	if lbEnabled {
+		lbEnabledInt = 1
+		sharedStoragePath = sharedStorageMountPath
 	}
 
 	threadPoolSize := 16
@@ -162,8 +173,8 @@ func (r *SiteReconciler) reconcileWorkbench(
 						LabsEnabled:      1,
 					},
 					RServer: &v1beta1.WorkbenchRServerConfig{
-						LoadBalancingEnabled:                   1,
-						ServerSharedStoragePath:                "/mnt/shared-storage",
+						LoadBalancingEnabled:                   lbEnabledInt,
+						ServerSharedStoragePath:                sharedStoragePath,
 						ServerHealthCheckEnabled:               1,
 						AuthPamSessionsEnabled:                 1,
 						AdminEnabled:                           1,
@@ -462,7 +473,8 @@ func (r *SiteReconciler) reconcileWorkbench(
 		if aj.Enabled != nil {
 			targetWorkbench.Spec.Config.RServer.AuditedJobs = aj.Enabled
 		}
-		if aj.StoragePath != "" {
+		// When nothing backs the path, Workbench keeps its default one. The Site condition reports it.
+		if aj.StoragePath != "" && !auditStorageUnmounted(site, additionalVolumes) {
 			targetWorkbench.Spec.Config.RServer.AuditedJobsStoragePath = aj.StoragePath
 		}
 		if aj.PrivateKeyPath != "" {
@@ -567,6 +579,60 @@ func getResourceProfileKeys(resourceProfiles map[string]*v1beta1.WorkbenchLaunch
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+const sharedStorageMountPath = "/mnt/shared-storage"
+
+// isPathUnder reports whether p is dir or inside it, after cleaning both.
+func isPathUnder(p, dir string) bool {
+	p, dir = path.Clean(p), path.Clean(dir)
+	return p == dir || strings.HasPrefix(p, strings.TrimSuffix(dir, "/")+"/")
+}
+
+// writableVolumeCovers reports whether p is on a writable volume. When mounts are nested, the deepest one decides.
+func writableVolumeCovers(p string, volumes []product.VolumeSpec) bool {
+	deepest, writable := 0, false
+	for _, v := range volumes {
+		if v.MountPath == "" || !isPathUnder(p, v.MountPath) {
+			continue
+		}
+		if n := len(path.Clean(v.MountPath)); n > deepest {
+			deepest, writable = n, !v.ReadOnly
+		}
+	}
+	return writable
+}
+
+// auditStorageUnmounted reports whether auditedJobs.storagePath is under the shared-storage mount, load balancing is
+// off (so the operator does not mount it), and no writable additional volume covers the path.
+func auditStorageUnmounted(site *v1beta1.Site, additionalVolumes []product.VolumeSpec) bool {
+	aj := site.Spec.Workbench.AuditedJobs
+	if aj == nil || aj.StoragePath == "" || checkBool(site.Spec.Workbench.LoadBalancingEnabled, true) {
+		return false
+	}
+	return isPathUnder(aj.StoragePath, sharedStorageMountPath) && !writableVolumeCovers(aj.StoragePath, additionalVolumes)
+}
+
+// setAuditStorageCondition adds a warning condition to the Site when audited jobs are on but their configured path
+// is not mounted, and removes it otherwise. It does not change the Ready condition.
+func setAuditStorageCondition(l logr.Logger, site *v1beta1.Site, additionalVolumes []product.VolumeSpec) {
+	aj := site.Spec.Workbench.AuditedJobs
+	if !checkBool(site.Spec.Workbench.Enabled, true) || aj == nil || ptr.Deref(aj.Enabled, 0) != 1 ||
+		!auditStorageUnmounted(site, additionalVolumes) {
+		apimeta.RemoveStatusCondition(&site.Status.Conditions, status.TypeAuditStorageNotPersistent)
+		return
+	}
+	msg := "workbench.auditedJobs.storagePath is under " + sharedStorageMountPath + ", which is not mounted when " +
+		"loadBalancingEnabled is false. Audit records go to local pod storage and are lost when the pod is replaced. " +
+		"Mount a writable volume at the path with workbench.additionalVolumes."
+	l.Info("WARNING: "+msg, "storagePath", aj.StoragePath)
+	apimeta.SetStatusCondition(&site.Status.Conditions, v1.Condition{
+		Type:               status.TypeAuditStorageNotPersistent,
+		Status:             v1.ConditionTrue,
+		ObservedGeneration: site.Generation,
+		Reason:             status.ReasonSharedStorageNotMounted,
+		Message:            msg,
+	})
 }
 
 // resourceProfileAccessMatchAll is the launcher.kubernetes.profiles.conf section that applies to every user
