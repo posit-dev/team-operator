@@ -95,7 +95,7 @@ spec:
     license:
       type: FILE
       existingSecretName: connect-license
-    image: ghcr.io/rstudio/rstudio-connect:2024.06.0
+    image: ghcr.io/posit-dev/connect:2026.12.0-ubuntu-24.04
     replicas: 2
     auth:
       type: oidc
@@ -105,13 +105,13 @@ spec:
     license:
       type: FILE
       existingSecretName: workbench-license
-    image: ghcr.io/rstudio/rstudio-workbench:2024.04.2
+    image: ghcr.io/posit-dev/workbench:2026.11.1-ubuntu-24.04-std
     replicas: 1
   packageManager:
     license:
       type: FILE
       existingSecretName: packagemanager-license
-    image: ghcr.io/rstudio/rstudio-package-manager:2024.04.4
+    image: ghcr.io/posit-dev/package-manager:2026.11.2-ubuntu-24.04-std
     replicas: 1
 ```
 
@@ -182,7 +182,7 @@ spec:
   license:
     type: FILE
     existingSecretName: connect-license
-  image: ghcr.io/rstudio/rstudio-connect:2024.06.0
+  image: ghcr.io/posit-dev/connect:2026.12.0-ubuntu-24.04
   imagePullPolicy: IfNotPresent
   replicas: 2
   offHostExecution: true
@@ -273,7 +273,7 @@ spec:
   license:
     type: FILE
     existingSecretName: workbench-license
-  image: ghcr.io/rstudio/rstudio-workbench:2024.04.2
+  image: ghcr.io/posit-dev/workbench:2026.11.1-ubuntu-24.04-std
   imagePullPolicy: IfNotPresent
   replicas: 1
   offHostExecution: true
@@ -353,7 +353,7 @@ spec:
   license:
     type: FILE
     existingSecretName: packagemanager-license
-  image: ghcr.io/rstudio/rstudio-package-manager:2024.04.4
+  image: ghcr.io/posit-dev/package-manager:2026.11.2-ubuntu-24.04-std
   imagePullPolicy: IfNotPresent
   replicas: 1
   config:
