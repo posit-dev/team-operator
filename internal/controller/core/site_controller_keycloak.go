@@ -129,10 +129,13 @@ func (r *SiteReconciler) reconcileKeycloak(ctx context.Context, req controllerru
 		}
 
 		// deploy keycloak instance by using operator
-		dbPort, err := strconv.Atoi(dbUrl.Port())
-		if err != nil {
-			l.Error(err, "error parsing port from dbUrl. Using default of 5432")
-			dbPort = 5432
+		dbPort := 5432
+		if portStr := dbUrl.Port(); portStr != "" {
+			if parsed, err := strconv.Atoi(portStr); err != nil {
+				l.Error(err, "error parsing port from dbUrl. Using default of 5432", "port", portStr)
+			} else {
+				dbPort = parsed
+			}
 		}
 		keycloakSpec := v2alpha1.KeycloakSpec{
 			Db: &v2alpha1.KeycloakDbSpec{
