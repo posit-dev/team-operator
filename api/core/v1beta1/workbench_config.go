@@ -890,6 +890,14 @@ func (w *WorkbenchConfig) GenerateConfigmap() (map[string]string, error) {
 
 	if countInitializedFields(w.WorkbenchProfilesConfig) != 0 {
 		for k, v := range w.WorkbenchProfilesConfig.GenerateConfigMap() {
+			// Keep the server additionalConfigs for the same file, after the generated sections. Read them from the
+			// source: the session config may have replaced m[k] with its own content by now.
+			if additionalContent := w.WorkbenchIniConfig.AdditionalConfigs[k]; additionalContent != "" {
+				if !strings.HasSuffix(v, "\n") {
+					v += "\n"
+				}
+				v += additionalContent
+			}
 			m[k] = v
 		}
 	}
