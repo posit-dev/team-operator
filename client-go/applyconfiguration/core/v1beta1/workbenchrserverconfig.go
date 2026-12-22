@@ -40,6 +40,9 @@ type WorkbenchRServerConfigApplyConfiguration struct {
 	LauncherSessionsAutoUpdate             *int     `json:"launcher-sessions-auto-update,omitempty"`
 	LauncherSessionsInitContainerImageName *string  `json:"launcher-sessions-init-container-image-name,omitempty"`
 	LauncherSessionsInitContainerImageTag  *string  `json:"launcher-sessions-init-container-image-tag,omitempty"`
+	LauncherSessionsContainerImage         *string  `json:"launcher-sessions-container-image,omitempty"`
+	PositPackageManagerUrl                 *string  `json:"posit-package-manager-url,omitempty"`
+	RsessionWhichR                         *string  `json:"rsession-which-r,omitempty"`
 	LauncherPositronInitContainerEnabled   *int     `json:"launcher-positron-init-container-enabled,omitempty"`
 	LauncherPositronInitContainerImageName *string  `json:"launcher-positron-init-container-image-name,omitempty"`
 	LauncherPositronInitContainerImageTag  *string  `json:"launcher-positron-init-container-image-tag,omitempty"`
@@ -320,6 +323,30 @@ func (b *WorkbenchRServerConfigApplyConfiguration) WithLauncherSessionsInitConta
 // If called multiple times, the LauncherSessionsInitContainerImageTag field is set to the value of the last call.
 func (b *WorkbenchRServerConfigApplyConfiguration) WithLauncherSessionsInitContainerImageTag(value string) *WorkbenchRServerConfigApplyConfiguration {
 	b.LauncherSessionsInitContainerImageTag = &value
+	return b
+}
+
+// WithLauncherSessionsContainerImage sets the LauncherSessionsContainerImage field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the LauncherSessionsContainerImage field is set to the value of the last call.
+func (b *WorkbenchRServerConfigApplyConfiguration) WithLauncherSessionsContainerImage(value string) *WorkbenchRServerConfigApplyConfiguration {
+	b.LauncherSessionsContainerImage = &value
+	return b
+}
+
+// WithPositPackageManagerUrl sets the PositPackageManagerUrl field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the PositPackageManagerUrl field is set to the value of the last call.
+func (b *WorkbenchRServerConfigApplyConfiguration) WithPositPackageManagerUrl(value string) *WorkbenchRServerConfigApplyConfiguration {
+	b.PositPackageManagerUrl = &value
+	return b
+}
+
+// WithRsessionWhichR sets the RsessionWhichR field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the RsessionWhichR field is set to the value of the last call.
+func (b *WorkbenchRServerConfigApplyConfiguration) WithRsessionWhichR(value string) *WorkbenchRServerConfigApplyConfiguration {
+	b.RsessionWhichR = &value
 	return b
 }
 

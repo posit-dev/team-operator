@@ -423,7 +423,9 @@ func (w *Workbench) CreateSessionVolumeFactory(cfg *WorkbenchConfig) *product.Vo
 	}
 
 	vols["home-dir-volume"] = w.homeDirVolumeDef()
-	vols["server-shared-storage-volume"] = w.serverSharedStorageVolumeDef()
+	if w.loadBalancingEnabled() {
+		vols["server-shared-storage-volume"] = w.serverSharedStorageVolumeDef()
+	}
 	vols["etc-cover-volume"] = w.etcCoverVolumeDef()
 	vols["login-volume"] = w.loginVolumeDef()
 
@@ -590,6 +592,11 @@ func (w *Workbench) homeDirVolumeDef() *product.VolumeDef {
 	}
 }
 
+// loadBalancingEnabled returns true when rserver load balancing, and so the shared-storage volume, is on.
+func (w *Workbench) loadBalancingEnabled() bool {
+	return w.Spec.Config.RServer != nil && w.Spec.Config.RServer.LoadBalancingEnabled == 1
+}
+
 func (w *Workbench) serverSharedStorageVolumeDef() *product.VolumeDef {
 	return &product.VolumeDef{
 		Source: &corev1.VolumeSource{
@@ -674,12 +681,13 @@ func (w *Workbench) CreateVolumeFactory(cfg *WorkbenchConfig) *product.VolumeFac
 			ReadOnly:  true,
 		},
 	}
-	// if configured... mount workbench_nss.conf
+	// if configured... mount workbench-nss.conf. The CRD field and ConfigMap key use an underscore; Workbench only
+	// reads the name with a hyphen.
 	if cfg.WorkbenchSessionIniConfig.WorkbenchNss != nil && cfg.WorkbenchSessionIniConfig.WorkbenchNss.ServerAddress != "" {
 		configVolumeMounts = append(
 			configVolumeMounts,
 			&product.VolumeMountDef{
-				MountPath: "/etc/rstudio/workbench_nss.conf",
+				MountPath: "/etc/rstudio/workbench-nss.conf",
 				SubPath:   "workbench_nss.conf",
 				ReadOnly:  true,
 			},
@@ -783,7 +791,9 @@ func (w *Workbench) CreateVolumeFactory(cfg *WorkbenchConfig) *product.VolumeFac
 	// home dir volume (conditional)
 	if w.Spec.Volume != nil {
 		vols["home-dir-volume"] = w.homeDirVolumeDef()
-		vols["server-shared-storage-volume"] = w.serverSharedStorageVolumeDef()
+		if w.loadBalancingEnabled() {
+			vols["server-shared-storage-volume"] = w.serverSharedStorageVolumeDef()
+		}
 	}
 
 	// Auth login page HTML volume (conditional)

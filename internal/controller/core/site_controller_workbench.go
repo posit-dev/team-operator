@@ -1,9 +1,12 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"path"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -11,8 +14,10 @@ import (
 	"github.com/posit-dev/team-operator/api/core/v1beta1"
 	"github.com/posit-dev/team-operator/api/product"
 	"github.com/posit-dev/team-operator/internal"
+	"github.com/posit-dev/team-operator/internal/status"
 	v12 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 	controllerruntime "sigs.k8s.io/controller-runtime"
@@ -62,6 +67,21 @@ func (r *SiteReconciler) reconcileWorkbench(
 	if len(site.Spec.Workbench.AdminSuperuserGroups) > 0 {
 		adminSuperuserGroup = strings.Join(site.Spec.Workbench.AdminSuperuserGroups, ",")
 	}
+
+	lbEnabled := checkBool(site.Spec.Workbench.LoadBalancingEnabled, true)
+	lbEnabledInt := 0
+	sharedStoragePath := ""
+	if lbEnabled {
+		lbEnabledInt = 1
+		sharedStoragePath = sharedStorageMountPath
+	}
+
+	connectEnabled := checkBool(site.Spec.Connect.Enabled, true)
+	connectServerUrl := "https://" + connectDomain(site)
+
+	positPackageManagerUrl, reposConfig := workbenchPackageRepos(site, packageManagerRepoUrl)
+	rserverExtra := site.Spec.Workbench.AdditionalConfigs
+	sessionImage := product.StripImageLabel(defaultSessionImage)
 
 	threadPoolSize := 16
 	// The Workbench team suggested launcher-sessions-proxy-timeout-seconds=2 is a better
@@ -148,7 +168,7 @@ func (r *SiteReconciler) reconcileWorkbench(
 					VsCode: &v1beta1.WorkbenchVsCodeConfig{
 						Enabled:                 1,
 						Args:                    vsCodeArgs,
-						SessionTimeoutKillHours: site.Spec.Workbench.VSCodeSettings.SessionTimeoutKillHours,
+						SessionTimeoutKillHours: vsCodeSessionTimeoutKillHours(site.Spec.Workbench),
 					},
 					Logging: &v1beta1.WorkbenchLoggingConfig{
 						All: &v1beta1.WorkbenchLoggingSection{
@@ -162,8 +182,8 @@ func (r *SiteReconciler) reconcileWorkbench(
 						LabsEnabled:      1,
 					},
 					RServer: &v1beta1.WorkbenchRServerConfig{
-						LoadBalancingEnabled:                   1,
-						ServerSharedStoragePath:                "/mnt/shared-storage",
+						LoadBalancingEnabled:                   lbEnabledInt,
+						ServerSharedStoragePath:                sharedStoragePath,
 						ServerHealthCheckEnabled:               1,
 						AuthPamSessionsEnabled:                 1,
 						AdminEnabled:                           1,
@@ -185,6 +205,9 @@ func (r *SiteReconciler) reconcileWorkbench(
 						LauncherSessionsAutoUpdate:             1,
 						LauncherSessionsInitContainerImageName: site.Spec.Workbench.SessionInitContainerImageName,
 						LauncherSessionsInitContainerImageTag:  site.Spec.Workbench.SessionInitContainerImageTag,
+						LauncherSessionsContainerImage:         defaultUnlessSet(rserverExtra, "rserver.conf", "launcher-sessions-container-image", sessionImage),
+						PositPackageManagerUrl:                 positPackageManagerUrl,
+						RsessionWhichR:                         defaultUnlessSet(rserverExtra, "rserver.conf", "rsession-which-r", site.Spec.Workbench.RSessionWhich),
 						LauncherPositronInitContainerEnabled:   positronInitContainerEnabled(site.Spec.Workbench.PositronSettings.Version),
 						LauncherPositronInitContainerImageName: positronInitContainerImage(site.Spec.Workbench.PositronSettings.Version),
 						LauncherPositronInitContainerImageTag:  positronInitContainerImageTag(site.Spec.Workbench.PositronSettings.Version),
@@ -204,20 +227,12 @@ func (r *SiteReconciler) reconcileWorkbench(
 							if site.Spec.Connect.Enabled != nil && *site.Spec.Connect.Enabled == false {
 								return ""
 							}
-							return "https://" + prefixDomain(
-								site.Spec.Connect.DomainPrefix,
-								getEffectiveBaseDomain(site.Spec.Connect.BaseDomain, site.Spec.Domain),
-								v1beta1.SiteSubDomain,
-							)
+							return connectServerUrl
 						}(),
-						CopilotEnabled: 1,
+						CopilotEnabled:          1,
+						SessionTimeoutKillHours: rstudioSessionTimeoutKillHours(site.Spec.Workbench),
 					},
-					// TODO: configure the expected package manager repositories...?
-					Repos: &v1beta1.WorkbenchRepoConfig{
-						// don't want two definitions here... they make things slow!
-						// TODO: also worth noting that OS is hard-coded here
-						CRAN: packageManagerRepoUrl,
-					},
+					Repos: reposConfig,
 					Positron: &v1beta1.WorkbenchPositronConfig{
 						Enabled: site.Spec.Workbench.PositronSettings.Enabled,
 						Exe: derivePositronExe(
@@ -232,7 +247,7 @@ func (r *SiteReconciler) reconcileWorkbench(
 						UserDataDir:                  site.Spec.Workbench.PositronSettings.UserDataDir,
 						AllowFileDownloads:           site.Spec.Workbench.PositronSettings.AllowFileDownloads,
 						AllowFileUploads:             site.Spec.Workbench.PositronSettings.AllowFileUploads,
-						SessionTimeoutKillHours:      site.Spec.Workbench.PositronSettings.SessionTimeoutKillHours,
+						SessionTimeoutKillHours:      positronSessionTimeoutKillHours(site.Spec.Workbench),
 					},
 				},
 				WorkbenchSessionNewlineConfig: v1beta1.WorkbenchSessionNewlineConfig{
@@ -416,6 +431,12 @@ func (r *SiteReconciler) reconcileWorkbench(
 		}
 	}
 
+	if connectEnabled {
+		targetWorkbench.Spec.SessionConfig.Pod.Env = withDefaultEnvVar(
+			targetWorkbench.Spec.SessionConfig.Pod.Env, "CONNECT_SERVER", connectServerUrl,
+		)
+	}
+
 	// set user provisioning
 	if site.Spec.Workbench.CreateUsersAutomatically {
 		targetWorkbench.Spec.Config.RServer.UserProvisioningRegisterOnFirstLogin = 1
@@ -462,7 +483,8 @@ func (r *SiteReconciler) reconcileWorkbench(
 		if aj.Enabled != nil {
 			targetWorkbench.Spec.Config.RServer.AuditedJobs = aj.Enabled
 		}
-		if aj.StoragePath != "" {
+		// When nothing backs the path, Workbench keeps its default one. The Site condition reports it.
+		if aj.StoragePath != "" && !auditStorageUnmounted(site, additionalVolumes) {
 			targetWorkbench.Spec.Config.RServer.AuditedJobsStoragePath = aj.StoragePath
 		}
 		if aj.PrivateKeyPath != "" {
@@ -536,6 +558,96 @@ func (r *SiteReconciler) reconcileWorkbench(
 	return nil
 }
 
+// withDefaultEnvVar returns env with name=value appended, unless env already sets name. env is not modified.
+func withDefaultEnvVar(env []v12.EnvVar, name, value string) []v12.EnvVar {
+	for _, e := range env {
+		if e.Name == name {
+			return env
+		}
+	}
+	out := make([]v12.EnvVar, 0, len(env)+1)
+	out = append(out, env...)
+	return append(out, v12.EnvVar{Name: name, Value: value})
+}
+
+// vsCodeSessionTimeoutKillHours returns the per-IDE value if set (0 means off), then the Workbench-wide value. With
+// neither, it is 1 when the Site has a vsCodeConfig, and 0 (off) when it does not.
+func vsCodeSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) int {
+	fallback := 0
+	if w.VSCodeSettings != (v1beta1.VSCodeConfig{}) {
+		fallback = 1
+	}
+	return ptr.Deref(cmp.Or(w.VSCodeSettings.SessionTimeoutKillHours, w.SessionTimeoutKillHours), fallback)
+}
+
+// positronSessionTimeoutKillHours returns the per-IDE value if set (0 means off), then the Workbench-wide value.
+func positronSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) int {
+	return ptr.Deref(cmp.Or(w.PositronSettings.SessionTimeoutKillHours, w.SessionTimeoutKillHours), 0)
+}
+
+// rstudioSessionTimeoutKillHours returns "", so the key is left out of rsession.conf, when there is no
+// Workbench-wide value or when additionalSessionConfigs already sets the key (the RStudio per-IDE value).
+func rstudioSessionTimeoutKillHours(w v1beta1.InternalWorkbenchSpec) string {
+	if w.SessionTimeoutKillHours == nil || additionalConfigSetsKey(w.AdditionalSessionConfigs, "rsession.conf", "session-timeout-kill-hours") {
+		return ""
+	}
+	return strconv.Itoa(*w.SessionTimeoutKillHours)
+}
+
+// additionalConfigSetsKey reports whether the user-provided content for file in configs already sets key.
+// Blank lines and comment lines (starting with # or ;) are ignored.
+func additionalConfigSetsKey(configs map[string]string, file, key string) bool {
+	for _, line := range strings.Split(configs[file], "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+			continue
+		}
+		if k, _, found := strings.Cut(line, "="); found && strings.TrimSpace(k) == key {
+			return true
+		}
+	}
+	return false
+}
+
+// defaultUnlessSet returns value, or the zero value when the user already sets key in file via additional configs.
+func defaultUnlessSet[T any](configs map[string]string, file, key string, value T) T {
+	if additionalConfigSetsKey(configs, file, key) {
+		var zero T
+		return zero
+	}
+	return value
+}
+
+// workbenchPackageRepos returns the default R repository settings for Workbench: posit-package-manager-url for
+// rserver.conf, or a CRAN entry for repos.conf. Workbench does not support using both, so at most one is returned.
+// A repository setting that the Site already has is never overridden:
+//   - A CRAN entry in repos.conf, posit-package-manager-url, r-cran-repos or r-cran-repos-file in the additional
+//     configs: the operator adds nothing, even when packageManagerUrl is set.
+//   - packageManagerUrl is a full repository URL, so it goes to repos.conf.
+//   - repos.conf content without its own CRAN entry still gets the default CRAN entry.
+func workbenchPackageRepos(site *v1beta1.Site, packageManagerRepoUrl string) (string, *v1beta1.WorkbenchRepoConfig) {
+	w := site.Spec.Workbench
+	if additionalConfigSetsKey(w.AdditionalSessionConfigs, "repos.conf", "CRAN") {
+		return "", nil
+	}
+	if additionalConfigSetsKey(w.AdditionalConfigs, "rserver.conf", "posit-package-manager-url") ||
+		additionalConfigSetsKey(w.AdditionalSessionConfigs, "rsession.conf", "r-cran-repos") ||
+		additionalConfigSetsKey(w.AdditionalSessionConfigs, "rsession.conf", "r-cran-repos-file") {
+		return "", nil
+	}
+	cran := &v1beta1.WorkbenchRepoConfig{CRAN: packageManagerRepoUrl}
+	if site.Spec.PackageManagerUrl != "" {
+		return "", cran
+	}
+	if !checkBool(site.Spec.PackageManager.Enabled, true) {
+		return "", nil
+	}
+	if strings.TrimSpace(w.AdditionalSessionConfigs["repos.conf"]) != "" {
+		return "", cran
+	}
+	return "https://" + packageManagerDomain(site), nil
+}
+
 // defaultWorkbenchResourceProfiles are used when the Site sets no resourceProfiles. The CEL rule on
 // InternalWorkbenchExperimentalFeatures hard-codes these keys; TestDefaultWorkbenchResourceProfilesMatchCEL keeps
 // them in sync.
@@ -567,6 +679,60 @@ func getResourceProfileKeys(resourceProfiles map[string]*v1beta1.WorkbenchLaunch
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+const sharedStorageMountPath = "/mnt/shared-storage"
+
+// isPathUnder reports whether p is dir or inside it, after cleaning both.
+func isPathUnder(p, dir string) bool {
+	p, dir = path.Clean(p), path.Clean(dir)
+	return p == dir || strings.HasPrefix(p, strings.TrimSuffix(dir, "/")+"/")
+}
+
+// writableVolumeCovers reports whether p is on a writable volume. When mounts are nested, the deepest one decides.
+func writableVolumeCovers(p string, volumes []product.VolumeSpec) bool {
+	deepest, writable := 0, false
+	for _, v := range volumes {
+		if v.MountPath == "" || !isPathUnder(p, v.MountPath) {
+			continue
+		}
+		if n := len(path.Clean(v.MountPath)); n > deepest {
+			deepest, writable = n, !v.ReadOnly
+		}
+	}
+	return writable
+}
+
+// auditStorageUnmounted reports whether auditedJobs.storagePath is under the shared-storage mount, load balancing is
+// off (so the operator does not mount it), and no writable additional volume covers the path.
+func auditStorageUnmounted(site *v1beta1.Site, additionalVolumes []product.VolumeSpec) bool {
+	aj := site.Spec.Workbench.AuditedJobs
+	if aj == nil || aj.StoragePath == "" || checkBool(site.Spec.Workbench.LoadBalancingEnabled, true) {
+		return false
+	}
+	return isPathUnder(aj.StoragePath, sharedStorageMountPath) && !writableVolumeCovers(aj.StoragePath, additionalVolumes)
+}
+
+// setAuditStorageCondition adds a warning condition to the Site when audited jobs are on but their configured path
+// is not mounted, and removes it otherwise. It does not change the Ready condition.
+func setAuditStorageCondition(l logr.Logger, site *v1beta1.Site, additionalVolumes []product.VolumeSpec) {
+	aj := site.Spec.Workbench.AuditedJobs
+	if !checkBool(site.Spec.Workbench.Enabled, true) || aj == nil || ptr.Deref(aj.Enabled, 0) != 1 ||
+		!auditStorageUnmounted(site, additionalVolumes) {
+		apimeta.RemoveStatusCondition(&site.Status.Conditions, status.TypeAuditStorageNotPersistent)
+		return
+	}
+	msg := "workbench.auditedJobs.storagePath is under " + sharedStorageMountPath + ", which is not mounted when " +
+		"loadBalancingEnabled is false. Audit records go to local pod storage and are lost when the pod is replaced. " +
+		"Mount a writable volume at the path with workbench.additionalVolumes."
+	l.Info("WARNING: "+msg, "storagePath", aj.StoragePath)
+	apimeta.SetStatusCondition(&site.Status.Conditions, v1.Condition{
+		Type:               status.TypeAuditStorageNotPersistent,
+		Status:             v1.ConditionTrue,
+		ObservedGeneration: site.Generation,
+		Reason:             status.ReasonSharedStorageNotMounted,
+		Message:            msg,
+	})
 }
 
 // resourceProfileAccessMatchAll is the launcher.kubernetes.profiles.conf section that applies to every user

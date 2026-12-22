@@ -17,6 +17,7 @@ type InternalWorkbenchSpecApplyConfiguration struct {
 	Probes                        *ProbesSpecApplyConfiguration                            `json:"probes,omitempty"`
 	Enabled                       *bool                                                    `json:"enabled,omitempty"`
 	Teardown                      *bool                                                    `json:"teardown,omitempty"`
+	LoadBalancingEnabled          *bool                                                    `json:"loadBalancingEnabled,omitempty"`
 	Databricks                    map[string]DatabricksConfigApplyConfiguration            `json:"databricks,omitempty"`
 	Snowflake                     *SnowflakeConfigApplyConfiguration                       `json:"snowflake,omitempty"`
 	License                       *product.LicenseSpec                                     `json:"license,omitempty"`
@@ -35,6 +36,8 @@ type InternalWorkbenchSpecApplyConfiguration struct {
 	Auth                          *AuthSpecApplyConfiguration                              `json:"auth,omitempty"`
 	Image                         *string                                                  `json:"image,omitempty"`
 	ImagePullPolicy               *v1.PullPolicy                                           `json:"imagePullPolicy,omitempty"`
+	RSessionWhich                 *string                                                  `json:"rsessionWhich,omitempty"`
+	SessionTimeoutKillHours       *int                                                     `json:"sessionTimeoutKillHours,omitempty"`
 	DefaultSessionImage           *string                                                  `json:"defaultSessionImage,omitempty"`
 	ExtraSessionImages            []string                                                 `json:"extraSessionImages,omitempty"`
 	SessionInitContainerImageName *string                                                  `json:"sessionInitContainerImageName,omitempty"`
@@ -84,6 +87,14 @@ func (b *InternalWorkbenchSpecApplyConfiguration) WithEnabled(value bool) *Inter
 // If called multiple times, the Teardown field is set to the value of the last call.
 func (b *InternalWorkbenchSpecApplyConfiguration) WithTeardown(value bool) *InternalWorkbenchSpecApplyConfiguration {
 	b.Teardown = &value
+	return b
+}
+
+// WithLoadBalancingEnabled sets the LoadBalancingEnabled field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the LoadBalancingEnabled field is set to the value of the last call.
+func (b *InternalWorkbenchSpecApplyConfiguration) WithLoadBalancingEnabled(value bool) *InternalWorkbenchSpecApplyConfiguration {
+	b.LoadBalancingEnabled = &value
 	return b
 }
 
@@ -260,6 +271,22 @@ func (b *InternalWorkbenchSpecApplyConfiguration) WithImage(value string) *Inter
 // If called multiple times, the ImagePullPolicy field is set to the value of the last call.
 func (b *InternalWorkbenchSpecApplyConfiguration) WithImagePullPolicy(value v1.PullPolicy) *InternalWorkbenchSpecApplyConfiguration {
 	b.ImagePullPolicy = &value
+	return b
+}
+
+// WithRSessionWhich sets the RSessionWhich field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the RSessionWhich field is set to the value of the last call.
+func (b *InternalWorkbenchSpecApplyConfiguration) WithRSessionWhich(value string) *InternalWorkbenchSpecApplyConfiguration {
+	b.RSessionWhich = &value
+	return b
+}
+
+// WithSessionTimeoutKillHours sets the SessionTimeoutKillHours field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the SessionTimeoutKillHours field is set to the value of the last call.
+func (b *InternalWorkbenchSpecApplyConfiguration) WithSessionTimeoutKillHours(value int) *InternalWorkbenchSpecApplyConfiguration {
+	b.SessionTimeoutKillHours = &value
 	return b
 }
 

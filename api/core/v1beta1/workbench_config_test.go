@@ -1476,3 +1476,62 @@ allow-unknown-images=0
 allow-custom-resources=0
 `, res["launcher.kubernetes.profiles.conf"])
 }
+
+func TestWorkbenchConfig_ProfilesAdditionalConfigsAreKept(t *testing.T) {
+	const file = "launcher.kubernetes.profiles.conf"
+	extra := "[@power-users]\nmax-cpus=16\n"
+
+	t.Run("appended after generated profiles", func(t *testing.T) {
+		wb := WorkbenchConfig{
+			WorkbenchIniConfig: WorkbenchIniConfig{
+				AdditionalConfigs: map[string]string{file: extra},
+			},
+			WorkbenchProfilesConfig: WorkbenchProfilesConfig{
+				LauncherKubernetesProfiles: map[string]WorkbenchLauncherKubernetesProfilesConfigSection{
+					"*": {DefaultCpus: "1"},
+				},
+			},
+		}
+
+		res, err := wb.GenerateConfigmap()
+		require.NoError(t, err)
+		require.Contains(t, res[file], "[*]")
+		require.Contains(t, res[file], "default-cpus=1")
+		require.Contains(t, res[file], extra)
+		require.Less(t, strings.Index(res[file], "[*]"), strings.Index(res[file], "[@power-users]"))
+	})
+
+	t.Run("server content is kept when the session config sets the same file", func(t *testing.T) {
+		wb := WorkbenchConfig{
+			WorkbenchIniConfig: WorkbenchIniConfig{
+				AdditionalConfigs: map[string]string{file: extra},
+			},
+			WorkbenchSessionIniConfig: WorkbenchSessionIniConfig{
+				AdditionalConfigs: map[string]string{file: "[@session-only]\nmax-cpus=2\n"},
+			},
+			WorkbenchProfilesConfig: WorkbenchProfilesConfig{
+				LauncherKubernetesProfiles: map[string]WorkbenchLauncherKubernetesProfilesConfigSection{
+					"*": {DefaultCpus: "1"},
+				},
+			},
+		}
+
+		res, err := wb.GenerateConfigmap()
+		require.NoError(t, err)
+		require.Contains(t, res[file], "default-cpus=1")
+		require.Contains(t, res[file], extra)
+		require.NotContains(t, res[file], "[@session-only]")
+	})
+
+	t.Run("kept without typed profiles", func(t *testing.T) {
+		wb := WorkbenchConfig{
+			WorkbenchIniConfig: WorkbenchIniConfig{
+				AdditionalConfigs: map[string]string{file: extra},
+			},
+		}
+
+		res, err := wb.GenerateConfigmap()
+		require.NoError(t, err)
+		require.Equal(t, extra, res[file])
+	})
+}

@@ -273,6 +273,73 @@ func TestCreateSecretVolumeFactory_Smtp(t *testing.T) {
 	assert.True(t, foundPassword)
 }
 
+func TestCreateSecretVolumeFactory_SmtpKubernetes(t *testing.T) {
+	con := &Connect{
+		ObjectMeta: v1.ObjectMeta{
+			Name:      "k8s-secret",
+			Namespace: "posit-team",
+		},
+		Spec: ConnectSpec{
+			Secret: SecretConfig{
+				Type:      product.SiteSecretKubernetes,
+				VaultName: "site-secret",
+			},
+			License: product.LicenseSpec{
+				Type: product.LicenseTypeKey,
+				Key:  "test-key",
+			},
+		},
+	}
+	v := con.CreateSecretVolumeFactory(&ConnectConfig{
+		Server: &ConnectServerConfig{
+			EmailProvider: "SMTP",
+		},
+	})
+
+	expected := map[string]string{
+		"CONNECT_SMTP_HOST":     "pub-smtp-host",
+		"CONNECT_SMTP_PORT":     "pub-smtp-port",
+		"CONNECT_SMTP_USER":     "pub-smtp-user",
+		"CONNECT_SMTP_PASSWORD": "pub-smtp-password",
+	}
+	found := map[string]bool{}
+	for _, e := range v.EnvVars() {
+		if key, ok := expected[e.Name]; ok {
+			checkEnvVarFromSecret(t, e, e.Name, "site-secret", key)
+			found[e.Name] = true
+		}
+	}
+	assert.Len(t, found, len(expected))
+}
+
+func TestCreateSecretVolumeFactory_NoSmtpKubernetes(t *testing.T) {
+	con := &Connect{
+		ObjectMeta: v1.ObjectMeta{
+			Name:      "k8s-secret",
+			Namespace: "posit-team",
+		},
+		Spec: ConnectSpec{
+			Secret: SecretConfig{
+				Type:      product.SiteSecretKubernetes,
+				VaultName: "site-secret",
+			},
+			License: product.LicenseSpec{
+				Type: product.LicenseTypeKey,
+				Key:  "test-key",
+			},
+		},
+	}
+	for name, cfg := range map[string]*ConnectConfig{
+		"no email provider": {Server: &ConnectServerConfig{}},
+		"no server section": {},
+	} {
+		v := con.CreateSecretVolumeFactory(cfg)
+		for _, e := range v.EnvVars() {
+			assert.NotContains(t, e.Name, "CONNECT_SMTP_", name)
+		}
+	}
+}
+
 func TestConnect_DefaultRuntimeYAML(t *testing.T) {
 	r := require.New(t)
 

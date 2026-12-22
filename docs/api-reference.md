@@ -760,6 +760,7 @@ These types are used within the Site CRD for product configuration.
 | `.teardown` | `*bool` | When `true` and `enabled` is `false`, destroys all Connect resources including database, secrets, and PVC. Re-enabling after teardown starts fresh with an empty database. Defaults to `false`. |
 | `.license` | `LicenseSpec` | License configuration |
 | `.volume` | `*VolumeSpec` | Data volume |
+| `.additionalVolumes` | `[]VolumeSpec` | Additional volumes mounted into Connect, together with the `sharedDirectory` volume |
 | `.nodeSelector` | `map[string]string` | Node selector |
 | `.topologySpreadConstraints` | `[]TopologySpreadConstraint` | Spread Connect pods across topology domains. Empty or unset renders no constraints. See the [Topology Spread Constraints guide](guides/topology-spread.md) |
 | `.auth` | `AuthSpec` | Authentication configuration |
@@ -784,6 +785,7 @@ These types are used within the Site CRD for product configuration.
 |-------|------|-------------|
 | `.enabled` | `*bool` | Controls whether Workbench is running (default: `true`). Setting to `false` suspends Workbench: stops pods and removes ingress/service, but preserves PVC, database, and secrets. |
 | `.teardown` | `*bool` | Permanently destroys all Workbench resources including database and PVC. Only takes effect when `enabled` is `false` (default: `false`). |
+| `.loadBalancingEnabled` | `*bool` | Turns Workbench load balancing on or off (default: `true`). Setting to `false` turns off load balancing in Workbench and stops the operator from creating the `<site>-workbench-shared-storage` volume. Workbench also stops mounting the shared-storage volume. A shared-storage volume that already exists is not deleted. The API server rejects `false` together with `replicas` above 1. An `auditedJobs.storagePath` under `/mnt/shared-storage` is kept only when a writable volume in `additionalVolumes` covers it. Otherwise Workbench uses its default local path, and the Site shows an `AuditStorageNotPersistent` condition. |
 | `.databricks` | `map[string]DatabricksConfig` | Databricks configurations |
 | `.snowflake` | `SnowflakeConfig` | Snowflake configuration |
 | `.license` | `LicenseSpec` | License configuration |
@@ -802,6 +804,8 @@ These types are used within the Site CRD for product configuration.
 | `.image` | `string` | Container image |
 | `.imagePullPolicy` | `PullPolicy` | Image pull policy |
 | `.defaultSessionImage` | `string` | Default session image. Optional `::Label` suffix sets its display name in the image picker |
+| `.sessionTimeoutKillHours` | `*int` | Session timeout (hours) for RStudio Pro, VS Code and Positron Pro. Used only where the IDE's own `sessionTimeoutKillHours` is unset. 0 turns the timeout off |
+| `.rsessionWhich` | `string` | Default R executable (`rsession-which-r` in `rserver.conf`) |
 | `.extraSessionImages` | `[]string` | Additional session images. Each entry takes an optional `::Label` suffix for its display name |
 | `.sessionInitContainerImageName` | `string` | Init container image name |
 | `.sessionInitContainerImageTag` | `string` | Init container image tag |
