@@ -4,6 +4,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	url "net/url"
@@ -143,6 +144,32 @@ func prefixDomain(prefix, domain string, domainType positcov1beta1.SiteDomainTyp
 	return fmt.Sprintf("%s.%s", prefix, domain)
 }
 
+// Default domain prefixes. These mirror the +kubebuilder:default markers on the DomainPrefix fields, which the API
+// server does not apply when the whole product block is omitted from the Site.
+const (
+	defaultConnectDomainPrefix        = "connect"
+	defaultWorkbenchDomainPrefix      = "workbench"
+	defaultPackageManagerDomainPrefix = "packagemanager"
+)
+
+// connectDomain returns the host name of the Site's Connect.
+func connectDomain(site *positcov1beta1.Site) string {
+	return prefixDomain(
+		cmp.Or(site.Spec.Connect.DomainPrefix, defaultConnectDomainPrefix),
+		getEffectiveBaseDomain(site.Spec.Connect.BaseDomain, site.Spec.Domain),
+		positcov1beta1.SiteSubDomain,
+	)
+}
+
+// packageManagerDomain returns the host name of the Site's Package Manager.
+func packageManagerDomain(site *positcov1beta1.Site) string {
+	return prefixDomain(
+		cmp.Or(site.Spec.PackageManager.DomainPrefix, defaultPackageManagerDomainPrefix),
+		getEffectiveBaseDomain(site.Spec.PackageManager.BaseDomain, site.Spec.Domain),
+		positcov1beta1.SiteSubDomain,
+	)
+}
+
 func getEffectiveBaseDomain(baseDomain, fallbackDomain string) string {
 	if baseDomain != "" {
 		return baseDomain
@@ -186,18 +213,10 @@ func (r *SiteReconciler) reconcileResources(ctx context.Context, req ctrl.Reques
 
 	// Default to subdomain type since SiteHome is removed
 	domainType := positcov1beta1.SiteSubDomain
-	packageManagerUrl := prefixDomain(
-		site.Spec.PackageManager.DomainPrefix,
-		getEffectiveBaseDomain(site.Spec.PackageManager.BaseDomain, site.Spec.Domain),
-		domainType,
-	)
-	connectUrl := prefixDomain(
-		site.Spec.Connect.DomainPrefix,
-		getEffectiveBaseDomain(site.Spec.Connect.BaseDomain, site.Spec.Domain),
-		domainType,
-	)
+	packageManagerUrl := packageManagerDomain(site)
+	connectUrl := connectDomain(site)
 	workbenchUrl := prefixDomain(
-		site.Spec.Workbench.DomainPrefix,
+		cmp.Or(site.Spec.Workbench.DomainPrefix, defaultWorkbenchDomainPrefix),
 		getEffectiveBaseDomain(site.Spec.Workbench.BaseDomain, site.Spec.Domain),
 		domainType,
 	)

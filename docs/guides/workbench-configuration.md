@@ -314,6 +314,8 @@ spec:
       - "custom-registry.io/custom-session:latest"
 ```
 
+The operator also writes the session image, without its label, to `launcher-sessions-container-image` in `rserver.conf`. Workbench features that start their own jobs, such as AgentsView, use this setting.
+
 The full `image::Label` string is passed to `container-images` in `launcher.kubernetes.profiles.conf`. The operator strips the label wherever it needs a bare image reference: `default-container-image` and the image pre-pull DaemonSet. See the [Kubernetes plugin documentation](https://docs.posit.co/ide/server-pro/admin/job_launcher/kubernetes_plugin.html) for details.
 
 ### Session Init Containers
@@ -530,6 +532,51 @@ Sessions are configured via launcher templates. The operator manages these files
 ---
 
 ## IDE Configuration
+
+### Default R Version
+
+Set `rsessionWhich` to choose the R executable Workbench uses by default. The operator writes it to `rsession-which-r` in `rserver.conf`. If you leave it empty, Workbench picks its own default.
+
+```yaml
+spec:
+  workbench:
+    rsessionWhich: "/opt/R/4.4.1/bin/R"
+```
+
+See the [Workbench documentation](https://docs.posit.co/ide/server-pro/admin/r/configuring_default.html) for details.
+
+### Package Manager URL
+
+When Package Manager is enabled, the operator sets `posit-package-manager-url` in `rserver.conf` to the Package Manager server address, for example `https://packagemanager.example.com`. Workbench then uses the first R repository that Package Manager lists, with binaries for the Linux distribution of the session.
+
+Workbench does not support `posit-package-manager-url` together with repositories in `repos.conf`, so the operator writes only one of them. Your own settings win, and settings in `additionalConfigs` or `additionalSessionConfigs` win over `spec.packageManagerUrl`:
+
+| You set | The operator writes |
+|---------|---------------------|
+| Nothing | `posit-package-manager-url` |
+| `spec.packageManagerUrl` | That URL as `CRAN` in `repos.conf` |
+| `repos.conf` in `additionalSessionConfigs`, with a `CRAN` entry | Nothing |
+| `repos.conf` in `additionalSessionConfigs`, without a `CRAN` entry | The Site's Package Manager as `CRAN` in `repos.conf`, before your entries |
+| `posit-package-manager-url` in `additionalConfigs` for `rserver.conf` | Nothing |
+| `r-cran-repos` or `r-cran-repos-file` in `additionalSessionConfigs` for `rsession.conf` | Nothing |
+
+Positron Pro reads its default repositories from `repos.conf` and does not use `posit-package-manager-url`. To set a default repository for Positron Pro, set `spec.packageManagerUrl` to a full repository URL, for example `https://packagemanager.example.com/cran/__linux__/jammy/latest`. RStudio Pro then uses that URL too.
+
+### Session Timeout for All IDEs
+
+Set `sessionTimeoutKillHours` on the Workbench spec to use one session timeout for every IDE that supports it (RStudio Pro, VS Code and Positron Pro). It applies only where the IDE's own value is unset. A per-IDE value always wins. A value of 0 turns the timeout off, both here and per IDE.
+
+```yaml
+spec:
+  workbench:
+    sessionTimeoutKillHours: 8
+    positronConfig:
+      sessionTimeoutKillHours: 24  # Positron keeps 24; VS Code uses 8
+```
+
+For RStudio, the per-IDE value is `session-timeout-kill-hours` in `additionalSessionConfigs` for `rsession.conf`. If you set it there, the operator does not write its own.
+
+If no value is set, RStudio uses the Workbench default and Positron has no timeout. VS Code has no timeout when you omit `vsCodeConfig`, and uses 1 hour when `vsCodeConfig` sets other fields but no timeout. Jupyter has no matching setting (it uses `session-cull-minutes` and `session-shutdown-minutes`, which you can set under `jupyterConfig`), so it is not affected.
 
 ### RStudio IDE
 
@@ -797,6 +844,8 @@ spec:
               name: db-credentials
               key: url
 ```
+
+When Connect is enabled, the operator also sets `CONNECT_SERVER` in every session to the URL of the Site's Connect instance. If you set `CONNECT_SERVER` in `sessionEnvVars`, your value is kept.
 
 ### Session Service Account
 
