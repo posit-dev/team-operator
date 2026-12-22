@@ -621,22 +621,25 @@ func defaultUnlessSet[T any](configs map[string]string, file, key string, value 
 // workbenchPackageRepos returns the default R repository settings for Workbench: posit-package-manager-url for
 // rserver.conf, or a CRAN entry for repos.conf. Workbench does not support using both, so at most one is returned.
 // A repository setting that the Site already has is never overridden:
+//   - A CRAN entry in repos.conf, posit-package-manager-url, r-cran-repos or r-cran-repos-file in the additional
+//     configs: the operator adds nothing, even when packageManagerUrl is set.
 //   - packageManagerUrl is a full repository URL, so it goes to repos.conf.
 //   - repos.conf content without its own CRAN entry still gets the default CRAN entry.
-//   - posit-package-manager-url, r-cran-repos or r-cran-repos-file turn the operator's default off.
 func workbenchPackageRepos(site *v1beta1.Site, packageManagerRepoUrl string) (string, *v1beta1.WorkbenchRepoConfig) {
 	w := site.Spec.Workbench
 	if additionalConfigSetsKey(w.AdditionalSessionConfigs, "repos.conf", "CRAN") {
+		return "", nil
+	}
+	if additionalConfigSetsKey(w.AdditionalConfigs, "rserver.conf", "posit-package-manager-url") ||
+		additionalConfigSetsKey(w.AdditionalSessionConfigs, "rsession.conf", "r-cran-repos") ||
+		additionalConfigSetsKey(w.AdditionalSessionConfigs, "rsession.conf", "r-cran-repos-file") {
 		return "", nil
 	}
 	cran := &v1beta1.WorkbenchRepoConfig{CRAN: packageManagerRepoUrl}
 	if site.Spec.PackageManagerUrl != "" {
 		return "", cran
 	}
-	if !checkBool(site.Spec.PackageManager.Enabled, true) ||
-		additionalConfigSetsKey(w.AdditionalConfigs, "rserver.conf", "posit-package-manager-url") ||
-		additionalConfigSetsKey(w.AdditionalSessionConfigs, "rsession.conf", "r-cran-repos") ||
-		additionalConfigSetsKey(w.AdditionalSessionConfigs, "rsession.conf", "r-cran-repos-file") {
+	if !checkBool(site.Spec.PackageManager.Enabled, true) {
 		return "", nil
 	}
 	if strings.TrimSpace(w.AdditionalSessionConfigs["repos.conf"]) != "" {

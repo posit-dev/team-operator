@@ -588,7 +588,7 @@ See the [Workbench documentation](https://docs.posit.co/ide/server-pro/admin/r/c
 
 When Package Manager is enabled, the operator sets `posit-package-manager-url` in `rserver.conf` to the Package Manager server address, for example `https://packagemanager.example.com`. Workbench then uses the first R repository that Package Manager lists, with binaries for the Linux distribution of the session.
 
-Workbench does not support `posit-package-manager-url` together with repositories in `repos.conf`, so the operator writes only one of them. Your own settings win:
+Workbench does not support `posit-package-manager-url` together with repositories in `repos.conf`, so the operator writes only one of them. Your own settings win, and settings in `additionalConfigs` or `additionalSessionConfigs` win over `spec.packageManagerUrl`:
 
 | You set | The operator writes |
 |---------|---------------------|
@@ -615,7 +615,7 @@ spec:
 
 For RStudio, the per-IDE value is `session-timeout-kill-hours` in `additionalSessionConfigs` for `rsession.conf`. If you set it there, the operator does not write its own.
 
-If no value is set, RStudio and Positron use the Workbench default. VS Code has no timeout when you omit `vsCodeConfig`, and uses 1 hour when `vsCodeConfig` sets other fields but no timeout. Jupyter has no matching setting (it uses `session-cull-minutes` and `session-shutdown-minutes`, which you can set under `jupyterConfig`), so it is not affected.
+If no value is set, RStudio uses the Workbench default and Positron has no timeout. VS Code has no timeout when you omit `vsCodeConfig`, and uses 1 hour when `vsCodeConfig` sets other fields but no timeout. Jupyter has no matching setting (it uses `session-cull-minutes` and `session-shutdown-minutes`, which you can set under `jupyterConfig`), so it is not affected.
 
 ### RStudio IDE
 

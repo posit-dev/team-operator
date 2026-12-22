@@ -366,6 +366,14 @@ func TestSiteReconciler_WorkbenchPackageRepos(t *testing.T) {
 			wantPpm: "posit-package-manager-url=https://pm.other.org\n",
 		},
 		{
+			name: "rserver-additional-config-and-package-manager-url",
+			mutate: func(s *v1beta1.Site) {
+				s.Spec.PackageManagerUrl = "https://pm.example.net/cran/latest"
+				s.Spec.Workbench.AdditionalConfigs = map[string]string{"rserver.conf": "posit-package-manager-url=https://pm.other.org\n"}
+			},
+			wantPpm: "posit-package-manager-url=https://pm.other.org\n",
+		},
+		{
 			name: "repos-conf-with-cran",
 			mutate: func(s *v1beta1.Site) {
 				s.Spec.Workbench.AdditionalSessionConfigs = map[string]string{"repos.conf": "CRAN=https://cran.example.org\n"}
@@ -382,6 +390,14 @@ func TestSiteReconciler_WorkbenchPackageRepos(t *testing.T) {
 		{
 			name: "r-cran-repos",
 			mutate: func(s *v1beta1.Site) {
+				s.Spec.Workbench.AdditionalSessionConfigs = map[string]string{"rsession.conf": "r-cran-repos=https://cran.example.org\n"}
+			},
+			wantSession: "r-cran-repos=https://cran.example.org\n",
+		},
+		{
+			name: "r-cran-repos-and-package-manager-url",
+			mutate: func(s *v1beta1.Site) {
+				s.Spec.PackageManagerUrl = "https://pm.example.net/cran/latest"
 				s.Spec.Workbench.AdditionalSessionConfigs = map[string]string{"rsession.conf": "r-cran-repos=https://cran.example.org\n"}
 			},
 			wantSession: "r-cran-repos=https://cran.example.org\n",
